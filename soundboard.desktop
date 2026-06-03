@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Soundboard
+Comment=Soundboard MIDI com integração Discord
+Exec=soundboard
+Icon=soundboard
+Categories=AudioVideo;Audio;
+Terminal=false
+StartupNotify=true

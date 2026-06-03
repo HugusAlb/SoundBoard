@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soundboard — Documentação</title>
+<style>
+  :root {
+    --bg:      #1e1e2e;
+    --bg2:     #2a2a3e;
+    --bg3:     #313244;
+    --bg4:     #45475a;
+    --fg:      #cdd6f4;
+    --fg-dim:  #6c7086;
+    --fg-sub:  #a6adc8;
+    --green:   #a6e3a1;
+    --blue:    #89b4fa;
+    --purple:  #cba6f7;
+    --cyan:    #89dceb;
+    --red:     #f38ba8;
+    --orange:  #fab387;
+    --yellow:  #f9e2af;
+    --pink:    #f5c2e7;
+    --border:  #45475a;
+    --nav-w:   260px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ── Navigation ─────────────────────────────────────────────────────────── */
+
+  nav {
+    width: var(--nav-w);
+    min-width: var(--nav-w);
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 0 0 32px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg4) var(--bg2);
+  }
+
+  .nav-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .nav-header h2 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+    margin-bottom: 4px;
+  }
+
+  .nav-header .app-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--blue);
+  }
+
+  nav a {
+    display: block;
+    padding: 6px 20px;
+    color: var(--fg-sub);
+    text-decoration: none;
+    font-size: 13.5px;
+    border-left: 2px solid transparent;
+    transition: all .15s;
+  }
+
+  nav a:hover { color: var(--fg); background: var(--bg3); border-left-color: var(--blue); }
+  nav a.active { color: var(--blue); border-left-color: var(--blue); background: var(--bg3); }
+
+  nav .nav-section {
+    padding: 14px 20px 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+  }
+
+  /* ── Main ───────────────────────────────────────────────────────────────── */
+
+  main {
+    flex: 1;
+    max-width: 900px;
+    padding: 48px 56px;
+    overflow-x: hidden;
+  }
+
+  /* ── Sections ───────────────────────────────────────────────────────────── */
+
+  section { margin-bottom: 64px; }
+
+  h1 {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--fg);
+    margin-bottom: 6px;
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    color: var(--fg-dim);
+    font-size: 15px;
+    margin-bottom: 32px;
+  }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--blue);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--purple);
+    margin: 24px 0 10px;
+  }
+
+  h4 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cyan);
+    margin: 18px 0 8px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  p { margin-bottom: 12px; color: var(--fg-sub); }
+  p strong { color: var(--fg); }
+
+  ul, ol { padding-left: 22px; margin-bottom: 12px; color: var(--fg-sub); }
+  li { margin-bottom: 4px; }
+  li strong { color: var(--fg); }
+
+  /* ── Code ───────────────────────────────────────────────────────────────── */
+
+  code {
+    background: var(--bg3);
+    color: var(--green);
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  pre {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    margin: 12px 0 20px;
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg4) var(--bg3);
+  }
+
+  pre .kw   { color: var(--purple); }
+  pre .fn   { color: var(--blue); }
+  pre .cls  { color: var(--yellow); }
+  pre .str  { color: var(--green); }
+  pre .num  { color: var(--orange); }
+  pre .cmt  { color: var(--fg-dim); font-style: italic; }
+  pre .dec  { color: var(--cyan); }
+  pre .var  { color: var(--fg); }
+  pre .op   { color: var(--red); }
+
+  /* ── Cards ──────────────────────────────────────────────────────────────── */
+
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--fg);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title .tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: .05em;
+  }
+
+  .tag-fn   { background: #1e3a5f; color: var(--blue); }
+  .tag-cls  { background: #3b2f2f; color: var(--yellow); }
+  .tag-global { background: #2d1f3a; color: var(--purple); }
+  .tag-const  { background: #1f3329; color: var(--green); }
+
+  .card p { margin-bottom: 0; }
+
+  /* ── Badges ─────────────────────────────────────────────────────────────── */
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 20px;
+    margin: 2px 3px 2px 0;
+    vertical-align: middle;
+  }
+
+  .badge-green  { background: #1b3d2a; color: var(--green); border: 1px solid #2d5a3e; }
+  .badge-blue   { background: #1a2d4a; color: var(--blue);  border: 1px solid #1e3d6a; }
+  .badge-purple { background: #2d1f3a; color: var(--purple);border: 1px solid #3f2a50; }
+  .badge-orange { background: #3a2a1a; color: var(--orange);border: 1px solid #5a3c1a; }
+  .badge-red    { background: #3a1a1f; color: var(--red);   border: 1px solid #5a1f28; }
+  .badge-cyan   { background: #1a3035; color: var(--cyan);  border: 1px solid #1f4550; }
+
+  /* ── Table ──────────────────────────────────────────────────────────────── */
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    font-size: 14px;
+  }
+
+  th {
+    background: var(--bg3);
+    color: var(--fg-dim);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--bg3);
+    color: var(--fg-sub);
+    vertical-align: top;
+  }
+
+  td:first-child { color: var(--fg); font-family: 'Fira Code', monospace; font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg2); }
+
+  /* ── Alert boxes ────────────────────────────────────────────────────────── */
+
+  .alert {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    font-size: 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .alert p { margin: 0; }
+
+  .alert-info    { background: #1a2d4a; border: 1px solid #1e3d6a; color: var(--blue); }
+  .alert-warn    { background: #3a2a1a; border: 1px solid #5a3c1a; color: var(--orange); }
+  .alert-tip     { background: #1b3d2a; border: 1px solid #2d5a3e; color: var(--green); }
+
+  /* ── Flow diagram ───────────────────────────────────────────────────────── */
+
+  .flow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 16px 0;
+  }
+
+  .flow-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  .flow-box.blue   { border-color: var(--blue);   color: var(--blue);   background: #1a2d4a; }
+  .flow-box.green  { border-color: var(--green);  color: var(--green);  background: #1b3d2a; }
+  .flow-box.purple { border-color: var(--purple); color: var(--purple); background: #2d1f3a; }
+  .flow-box.cyan   { border-color: var(--cyan);   color: var(--cyan);   background: #1a3035; }
+  .flow-box.orange { border-color: var(--orange); color: var(--orange); background: #3a2a1a; }
+
+  .flow-arrow { color: var(--fg-dim); font-size: 20px; font-weight: 300; }
+
+  /* ── Thread diagram ─────────────────────────────────────────────────────── */
+
+  .threads {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 16px 0;
+  }
+
+  .thread-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .thread-name {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .thread-box ul { margin: 0; padding-left: 16px; }
+  .thread-box li { font-size: 13px; color: var(--fg-sub); margin-bottom: 3px; }
+
+  /* ── kbd ────────────────────────────────────────────────────────────────── */
+
+  kbd {
+    background: var(--bg3);
+    border: 1px solid var(--bg4);
+    border-bottom: 2px solid var(--bg4);
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 12px;
+    font-family: system-ui, sans-serif;
+    color: var(--fg);
+  }
+
+  /* ── Hero banner ────────────────────────────────────────────────────────── */
+
+  .hero {
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 60%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 36px;
+    margin-bottom: 48px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, #89b4fa22, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero h1 { font-size: 36px; margin-bottom: 8px; }
+  .hero .subtitle { font-size: 16px; margin-bottom: 20px; }
+
+  .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* ── Param list ─────────────────────────────────────────────────────────── */
+
+  .param-list { margin: 10px 0 16px; }
+
+  .param {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 8px 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--bg3);
+    align-items: baseline;
+  }
+
+  .param:last-child { border-bottom: none; }
+  .param-name { font-family: monospace; font-size: 13px; color: var(--cyan); }
+  .param-desc { font-size: 13.5px; color: var(--fg-sub); }
+
+  /* ── Scrollbar ──────────────────────────────────────────────────────────── */
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* ── Misc ───────────────────────────────────────────────────────────────── */
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+  .text-green  { color: var(--green); }
+  .text-blue   { color: var(--blue); }
+  .text-purple { color: var(--purple); }
+  .text-orange { color: var(--orange); }
+  .text-dim    { color: var(--fg-dim); }
+
+  .mono { font-family: monospace; font-size: 13px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  @media (max-width: 900px) {
+    nav { display: none; }
+    main { padding: 24px 20px; }
+    .two-col, .threads { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ NAVIGATION ══════ -->
+<nav>
+  <div class="nav-header">
+    <h2>Documentação</h2>
+    <div class="app-title">Soundboard</div>
+  </div>
+
+  <div class="nav-section">Visão Geral</div>
+  <a href="#visao-geral">Introdução</a>
+  <a href="#instalacao">Instalação</a>
+  <a href="#uso">Como usar</a>
+
+  <div class="nav-section">Arquitetura</div>
+  <a href="#estruturas">Estruturas de Dados</a>
+  <a href="#threads">Threads &amp; Concorrência</a>
+  <a href="#fluxo">Fluxo de Dados</a>
+
+  <div class="nav-section">Módulos</div>
+  <a href="#constantes">Constantes</a>
+  <a href="#globals">Variáveis Globais</a>
+  <a href="#persistencia">Persistência</a>
+  <a href="#engine">Engine de Áudio</a>
+  <a href="#audio-load">Carregamento de Áudio</a>
+  <a href="#reproducao">Reprodução</a>
+  <a href="#midi">MIDI</a>
+  <a href="#gui">Interface Gráfica</a>
+  <a href="#dialogs">Diálogos</a>
+  <a href="#main">Inicialização</a>
+
+  <div class="nav-section">Efeitos</div>
+  <a href="#vibrato">Vibrato (LFO)</a>
+  <a href="#velocidade">Velocidade (Pitch Bend)</a>
+
+  <div class="nav-section">Extras</div>
+  <a href="#persistencia-arquivos">Arquivos de Configuração</a>
+  <a href="#discord">Aba Discord</a>
+  <a href="#dependencias">Dependências</a>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════ CONTENT ══════ -->
+<main>
+
+<!-- ── HERO ───────────────────────────────────────────────────────────────── -->
+<div class="hero">
+  <h1>🎛️ Soundboard</h1>
+  <p class="subtitle">Soundboard com suporte a MIDI, efeitos em tempo real e interface gráfica dark.</p>
+  <div class="hero-badges">
+    <span class="badge badge-blue">Python 3.11+</span>
+    <span class="badge badge-green">sounddevice</span>
+    <span class="badge badge-purple">python-rtmidi</span>
+    <span class="badge badge-cyan">Tkinter</span>
+    <span class="badge badge-orange">numpy / scipy</span>
+    <span class="badge badge-red">Debian 13</span>
+  </div>
+</div>
+
+<!-- ── VISÃO GERAL ─────────────────────────────────────────────────────────── -->
+<section id="visao-geral">
+  <h2>Visão Geral</h2>
+  <p>
+    O <strong>Soundboard</strong> é uma aplicação desktop que permite disparar amostras de áudio
+    em resposta a eventos de um teclado/controlador MIDI ou cliques na interface gráfica.
+    Todos os efeitos de áudio — vibrato e variação de velocidade — são processados
+    <strong>em tempo real</strong> durante a reprodução, sem pré-processamento.
+  </p>
+  <p>
+    O projeto foi desenvolvido como trabalho da disciplina de
+    <strong>Estrutura de Dados</strong> do IFPE, aplicando na prática as seguintes estruturas:
+  </p>
+  <ul>
+    <li><strong>Dicionário</strong> (<code>sound_bank</code>) — banco de sons com acesso O(1) por nota MIDI.</li>
+    <li><strong>Fila</strong> (<code>playback_queue</code>) — desacopla o callback MIDI do carregamento de áudio.</li>
+    <li><strong>Fila</strong> (<code>_flash_queue</code>) — desacopla o callback MIDI do loop Tkinter para flash visual.</li>
+    <li><strong>Lista</strong> (<code>active_sounds</code>) — sons em reprodução simultânea, consumida no callback de áudio.</li>
+  </ul>
+</section>
+
+<!-- ── INSTALAÇÃO ─────────────────────────────────────────────────────────── -->
+<section id="instalacao">
+  <h2>Instalação</h2>
+
+  <h3>Pré-requisitos do sistema (Debian/Ubuntu)</h3>
+  <pre>sudo apt install -y pkg-config libasound2-dev libjack-jackd2-dev \
+                    python3-dev python3-tk ffmpeg libportaudio2</pre>
+
+  <h3>Ambiente virtual e dependências Python</h3>
+  <pre><span class="cmt"># Criar o ambiente virtual</span>
+python3 -m venv .venv
+
+<span class="cmt"># Instalar dependências</span>
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt</pre>
+
+  <p>Ou usando o <code>Makefile</code> incluso:</p>
+  <pre>make sys-deps   <span class="cmt"># instala dependências do apt (requer sudo)</span>
+make install    <span class="cmt"># cria venv e instala pacotes Python</span>
+make run        <span class="cmt"># executa a aplicação</span></pre>
+
+  <h3>Arquivo <code>requirements.txt</code></h3>
+  <table>
+    <thead><tr><th>Pacote</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>python-rtmidi</td><td>Leitura de eventos MIDI via callback nativo</td></tr>
+      <tr><td>sounddevice</td><td>Stream de áudio de baixa latência (PortAudio)</td></tr>
+      <tr><td>soundfile</td><td>Leitura de WAV/FLAC/OGG como array numpy</td></tr>
+      <tr><td>numpy</td><td>Processamento vetorial do áudio no callback</td></tr>
+      <tr><td>scipy</td><td>Reamostragem polifásica (<code>resample_poly</code>)</td></tr>
+      <tr><td>pydub</td><td>Fallback para leitura de MP3 via ffmpeg</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── USO ────────────────────────────────────────────────────────────────── -->
+<section id="uso">
+  <h2>Como Usar</h2>
+
+  <h3>Interface principal</h3>
+  <p>
+    A janela tem dimensões fixas <strong>960 × 580 px</strong> dividida em dois painéis:
+  </p>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">Painel esquerdo — Pads</div>
+      <p>Grade de botões, um por som cadastrado. Organizados 4 por linha em ordem crescente de nota MIDI.</p>
+      <ul>
+        <li><kbd>Clique esquerdo</kbd> — toca o som</li>
+        <li><kbd>Clique direito</kbd> — menu contextual (Editar / Remover)</li>
+        <li>Flash verde indica que o som foi disparado</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">Painel direito — Controles</div>
+      <ul>
+        <li>Status da conexão MIDI (verde/vermelho)</li>
+        <li>Barra de volume master + botão MIDI Learn</li>
+        <li>Tecla de parada (Stop All) + MIDI Learn</li>
+        <li>Barra de vibrato (CC001)</li>
+        <li>Barra de velocidade (Pitch Bend)</li>
+        <li>Botão <strong>+ Adicionar Som</strong></li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Conectar o teclado MIDI</h3>
+  <ol>
+    <li>Clique em <strong>Conectar</strong> no painel direito.</li>
+    <li>Selecione a porta MIDI na lista e clique <strong>Conectar</strong>.</li>
+    <li>A conexão é <strong>salva automaticamente</strong>; na próxima abertura do app ela é restaurada sem intervenção.</li>
+  </ol>
+
+  <div class="alert alert-tip">
+    <span class="alert-icon">💡</span>
+    <p><strong>Troca de porta USB:</strong> ao mover o dispositivo para outra porta USB, o Linux (ALSA) atribui um novo número de cliente ao controlador (ex: <code>nanoKEY2 20:0</code> → <code>nanoKEY2 24:0</code>). O app detecta isso automaticamente na inicialização comparando os nomes sem o sufixo numérico e reconecta sem intervenção. O novo nome é salvo para sessões futuras.</p>
+  </div>
+
+  <h3>Cadastrar um som</h3>
+  <ol>
+    <li>Clique em <strong>+ Adicionar Som</strong>.</li>
+    <li>Preencha: nota MIDI (0–127), nome, caminho do arquivo e volume.</li>
+    <li>Use o botão <strong>…</strong> para navegar até o arquivo de áudio.</li>
+    <li>Clique <strong>Adicionar</strong> — o pad aparece imediatamente na grade.</li>
+  </ol>
+
+  <h3>MIDI Learn — knob de volume</h3>
+  <ol>
+    <li>Clique em <strong>Aprender knob</strong> (o botão exibe "Girando…").</li>
+    <li>Gire qualquer knob/fader no teclado.</li>
+    <li>O primeiro CC recebido fica mapeado; o mapeamento é salvo.</li>
+  </ol>
+
+  <h3>MIDI Learn — tecla de parada</h3>
+  <ol>
+    <li>Clique em <strong>Aprender parada</strong>.</li>
+    <li>Pressione a nota ou acione o CC/pad desejado.</li>
+    <li>A partir daí aquela tecla para todos os sons imediatamente.</li>
+  </ol>
+
+  <h3>Efeitos com o joystick</h3>
+  <table>
+    <thead><tr><th>Eixo</th><th>Mensagem MIDI</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td>Y (cima/baixo)</td><td>CC #1 (0–127)</td><td>Intensidade do vibrato (±8% de pitch a 127)</td></tr>
+      <tr><td>X (esq/dir)</td><td>Pitch Bend (0–16383)</td><td>Velocidade de reprodução (×0,5 a ×1,5)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="alert alert-tip">
+    <span class="alert-icon">💡</span>
+    <p>Os efeitos agem em <strong>tempo real</strong> sobre todos os sons em reprodução. Mover o joystick enquanto um som está tocando altera instantaneamente seu timbre e velocidade.</p>
+  </div>
+</section>
+
+<!-- ── ESTRUTURAS DE DADOS ─────────────────────────────────────────────────── -->
+<section id="estruturas">
+  <h2>Estruturas de Dados</h2>
+
+  <h3>1. Dicionário — <code>sound_bank</code></h3>
+  <pre><span class="var">sound_bank</span>: <span class="cls">dict</span>[<span class="cls">int</span>, <span class="cls">dict</span>] = {
+    <span class="num">36</span>: {<span class="str">"nome"</span>: <span class="str">"Risada"</span>,   <span class="str">"arquivo"</span>: <span class="str">"/home/user/risada.mp3"</span>,  <span class="str">"volume"</span>: <span class="num">1.0</span>},
+    <span class="num">37</span>: {<span class="str">"nome"</span>: <span class="str">"Suspense"</span>, <span class="str">"arquivo"</span>: <span class="str">"/home/user/suspense.mp3"</span>, <span class="str">"volume"</span>: <span class="num">0.8</span>},
+}</pre>
+  <p>
+    <strong>Chave:</strong> número da nota MIDI (inteiro 0–127). <br>
+    <strong>Valor:</strong> dicionário com metadados do som. <br>
+    <strong>Justificativa:</strong> acesso O(1) no callback MIDI, que precisa disparar sons com mínima latência.
+    Um array precisaria de busca linear; um dicionário resolve em tempo constante.
+  </p>
+
+  <h3>2. Fila — <code>playback_queue</code></h3>
+  <pre><span class="kw">from</span> queue <span class="kw">import</span> <span class="cls">Queue</span>
+<span class="var">playback_queue</span>: <span class="cls">Queue</span> = <span class="cls">Queue</span>()</pre>
+  <p>
+    Fila FIFO thread-safe da stdlib. O callback MIDI (produtor) coloca tuplas
+    <code>(arquivo, volume)</code> na fila; o <code>playback_worker</code> (consumidor)
+    roda em thread separada, carrega o arquivo e adiciona o som em <code>active_sounds</code>.
+  </p>
+  <p>
+    <strong>Justificativa:</strong> o callback MIDI precisa ser não-bloqueante.
+    Carregar um arquivo MP3 pode demorar dezenas de milissegundos — se feito direto no callback,
+    travaria o recebimento de novos eventos MIDI. A fila desacopla produção de consumo.
+  </p>
+
+  <h3>3. Fila — <code>_flash_queue</code></h3>
+  <pre><span class="var">_flash_queue</span>: <span class="cls">Queue</span> = <span class="cls">Queue</span>()</pre>
+  <p>
+    Fila de notas a serem "piscadas" visualmente nos pads. O callback MIDI
+    (thread de hardware) não pode tocar em widgets Tkinter diretamente, pois o Tkinter
+    não é thread-safe. A solução é postar a nota nesta fila e drenála no loop principal
+    (<code>_poll</code>, a cada 80 ms).
+  </p>
+
+  <h3>4. Lista — <code>active_sounds</code></h3>
+  <pre><span class="var">active_sounds</span>: <span class="cls">list</span>[<span class="cls">ActiveSound</span>] = []</pre>
+  <p>
+    Lista mutável dos sons atualmente em reprodução. Cada elemento é um objeto
+    <code>ActiveSound</code> com posição de leitura flutuante. O callback de áudio
+    (<code>_audio_callback</code>) itera sobre esta lista a cada bloco de 512 samples,
+    mistura todos os sons e remove os que terminaram.
+    O acesso é protegido por <code>active_sounds_lock</code>.
+  </p>
+</section>
+
+<!-- ── THREADS ─────────────────────────────────────────────────────────────── -->
+<section id="threads">
+  <h2>Threads &amp; Concorrência</h2>
+  <p>A aplicação usa três contextos de execução simultâneos:</p>
+
+  <div class="threads">
+    <div class="thread-box">
+      <div class="thread-name text-blue">Thread Principal (Tkinter)</div>
+      <ul>
+        <li>Loop de eventos da GUI</li>
+        <li><code>_poll()</code> a cada 80 ms</li>
+        <li>Drena <code>_flash_queue</code></li>
+        <li>Atualiza barras e labels</li>
+        <li>Responde a cliques</li>
+      </ul>
+    </div>
+    <div class="thread-box">
+      <div class="thread-name text-purple">Thread Worker (daemon)</div>
+      <ul>
+        <li>Loop <code>playback_worker()</code></li>
+        <li>Consome <code>playback_queue</code></li>
+        <li>Carrega e reamostras o áudio</li>
+        <li>Adiciona <code>ActiveSound</code> à lista</li>
+      </ul>
+    </div>
+    <div class="thread-box">
+      <div class="thread-name text-green">Callback PortAudio (áudio)</div>
+      <ul>
+        <li>Chamado a cada 512 samples (~11,6 ms)</li>
+        <li>Processa LFO e interpolação</li>
+        <li>Mistura todos os sons ativos</li>
+        <li>Aplica <code>master_volume</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="alert alert-warn">
+    <span class="alert-icon">⚠️</span>
+    <p>
+      O callback MIDI (<code>midi_callback</code>) também roda numa thread separada gerenciada pela
+      biblioteca <code>rtmidi</code>. Por isso toda escrita em <code>active_sounds</code> é feita sob
+      <code>active_sounds_lock</code> e escritas em widgets Tkinter são roteadas via <code>_flash_queue</code>.
+    </p>
+  </div>
+
+  <h3>Recurso compartilhado: <code>active_sounds</code></h3>
+  <p>
+    Escrita pela thread worker, lida e modificada pelo callback de áudio.
+    O <code>threading.Lock</code> garante que as duas operações não ocorram simultaneamente,
+    evitando corrupção da lista durante a iteração do callback.
+  </p>
+</section>
+
+<!-- ── FLUXO ───────────────────────────────────────────────────────────────── -->
+<section id="fluxo">
+  <h2>Fluxo de Dados</h2>
+
+  <h3>Disparar um som via MIDI</h3>
+  <div class="flow">
+    <div class="flow-box blue">Tecla MIDI pressionada</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box purple">midi_callback()</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box cyan">tocar_nota(nota)</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box orange">playback_queue.put()</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box green">playback_worker</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box blue">active_sounds.append()</div>
+  </div>
+
+  <h3>Reprodução em tempo real</h3>
+  <div class="flow">
+    <div class="flow-box blue">PortAudio solicita bloco</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box purple">_audio_callback()</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box cyan">Calcula LFO + rates</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box orange">Interpola samples</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box green">Mix × master_volume</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box blue">outdata → DAC</div>
+  </div>
+
+  <h3>Flash visual do pad</h3>
+  <div class="flow">
+    <div class="flow-box purple">tocar_nota(nota)</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box orange">_flash_queue.put(nota)</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box cyan">_poll() drena fila</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box green">_flash_pad() → verde 180 ms</div>
+  </div>
+</section>
+
+<!-- ── CONSTANTES ─────────────────────────────────────────────────────────── -->
+<section id="constantes">
+  <h2>Constantes</h2>
+  <table>
+    <thead><tr><th>Nome</th><th>Valor</th><th>Descrição</th></tr></thead>
+    <tbody>
+      <tr><td>MIDI_NOTE_ON_CH1</td><td><code>144</code></td><td>Status byte Note On no canal 1 (teclas do teclado)</td></tr>
+      <tr><td>MIDI_NOTE_ON_CH10</td><td><code>153</code></td><td>Status byte Note On no canal 10 (pads de percussão, padrão MIDI)</td></tr>
+      <tr><td>MIXER_SR</td><td><code>44100</code></td><td>Taxa de amostragem do mixer em Hz (CD quality)</td></tr>
+      <tr><td>BLOCK_SIZE</td><td><code>512</code></td><td>Tamanho do bloco de áudio em samples (~11,6 ms de latência)</td></tr>
+      <tr><td>LFO_FREQ</td><td><code>5.0</code></td><td>Frequência do oscilador de vibrato em Hz</td></tr>
+      <tr><td>CONFIG_FILE</td><td><code>~/.soundboard/config.json</code></td><td>Caminho do banco de sons</td></tr>
+      <tr><td>SETTINGS_FILE</td><td><code>~/.soundboard/settings.json</code></td><td>Caminho das configurações MIDI</td></tr>
+      <tr><td>WIN_W / WIN_H</td><td><code>960 / 580</code></td><td>Dimensões fixas da janela principal em pixels</td></tr>
+      <tr><td>PAD_COLS</td><td><code>4</code></td><td>Número de colunas na grade de pads</td></tr>
+      <tr><td>DISCORD_SINK_NAME</td><td><code>"sb_discord"</code></td><td>Nome do null-sink PulseAudio criado para mistura interna</td></tr>
+      <tr><td>DISCORD_SOURCE_NAME</td><td><code>"sb_discord_mic"</code></td><td>Nome da virtual-source exposta como microfone ao Discord</td></tr>
+      <tr><td>DISCORD_COMBINE_NAME</td><td><code>"sb_combine"</code></td><td>Nome do combine-sink que duplica áudio para alto-falantes reais e para o null-sink</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── VARIÁVEIS GLOBAIS ──────────────────────────────────────────────────── -->
+<section id="globals">
+  <h2>Variáveis Globais</h2>
+
+  <div class="card">
+    <div class="card-title"><code>sound_bank</code> <span class="tag tag-global">global</span></div>
+    <p>Dicionário principal: <code>nota_midi (int) → metadados (dict)</code>. Lido no callback MIDI e escrito pela GUI.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>master_volume: float</code> <span class="tag tag-global">global</span></div>
+    <p>Volume geral, de <code>0.0</code> a <code>1.0</code>. Atualizado pelo slider GUI (<code>_on_vol_scale</code>) ou pelo CC MIDI aprendido; aplicado no callback de áudio a cada bloco.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_discord_modulos: list[int]</code> <span class="tag tag-global">global</span></div>
+    <p>IDs dos módulos PulseAudio carregados durante o roteamento Discord (null-sink, virtual-source, combine-sink, loopback). Descarregados em ordem reversa ao desativar.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_discord_ativo: bool</code> <span class="tag tag-global">global</span></div>
+    <p>Flag que indica se o roteamento Discord está ativo. Lido em <code>_toggle_discord</code> e no fechamento da janela.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_discord_sink_real: str | None</code> <span class="tag tag-global">global</span></div>
+    <p>Nome do sink padrão (alto-falantes reais) salvo no momento da ativação. Usado na desativação para restaurar o destino do stream e garantir que o combine-sink seja desfeito corretamente, mesmo que o padrão do sistema mude enquanto o roteamento está ativo.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>cc_volume_master: tuple[int, int] | None</code> <span class="tag tag-global">global</span></div>
+    <p>Tupla <code>(status_byte, cc_number)</code> do knob aprendido para controle de volume. <code>None</code> enquanto não aprendido.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>midi_stop_all: tuple[int, int] | None</code> <span class="tag tag-global">global</span></div>
+    <p>Tupla <code>(status_byte, byte1)</code> da tecla/CC aprendido para parar todos os sons.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>joystick_cc001: int</code> <span class="tag tag-global">global</span></div>
+    <p>Valor atual do CC#1 (0–127), atualizado em tempo real pelo callback MIDI. Controla a profundidade do vibrato.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>joystick_pitch_bend: int</code> <span class="tag tag-global">global</span></div>
+    <p>Valor atual do Pitch Bend (0–16383, centro = 8192), atualizado em tempo real. Controla a velocidade de reprodução.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_lfo_phase: float</code> <span class="tag tag-global">global</span></div>
+    <p>Fase acumulada do oscilador LFO em radianos. Persiste entre blocos de áudio para manter a continuidade da onda senoidal do vibrato.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>active_sounds: list[ActiveSound]</code> <span class="tag tag-global">global</span></div>
+    <p>Lista dos sons atualmente em reprodução. Acessada pelo callback de áudio (leitura/limpeza) e pelo worker (escrita). Protegida por <code>active_sounds_lock</code>.</p>
+  </div>
+</section>
+
+<!-- ── PERSISTÊNCIA ───────────────────────────────────────────────────────── -->
+<section id="persistencia">
+  <h2>Persistência</h2>
+  <p>Dois arquivos JSON em <code>~/.soundboard/</code> guardam o estado entre sessões.</p>
+
+  <div class="card">
+    <div class="card-title"><code>carregar_config()</code> <span class="tag tag-fn">função</span></div>
+    <p>Lê <code>config.json</code> e popula <code>sound_bank</code>. Converte as chaves de string (JSON) para <code>int</code>. Silenciosa se o arquivo não existir (primeira execução).</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>salvar_config()</code> <span class="tag tag-fn">função</span></div>
+    <p>Serializa <code>sound_bank</code> para JSON com chaves convertidas para <code>str</code> (requisito JSON). Cria o diretório <code>~/.soundboard/</code> se necessário.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>carregar_settings()</code> <span class="tag tag-fn">função</span></div>
+    <p>Lê <code>settings.json</code> e restaura <code>cc_volume_master</code>, <code>midi_stop_all</code> e <code>midi_porta_nome</code>.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>salvar_settings()</code> <span class="tag tag-fn">função</span></div>
+    <p>Salva as três configurações MIDI. Chamada automaticamente após MIDI Learn ou conexão de porta.</p>
+  </div>
+</section>
+
+<!-- ── ENGINE DE ÁUDIO ────────────────────────────────────────────────────── -->
+<section id="engine">
+  <h2>Engine de Áudio</h2>
+
+  <h3>Classe <code>ActiveSound</code></h3>
+  <pre><span class="kw">class</span> <span class="cls">ActiveSound</span>:
+    <span class="dec">__slots__</span> = (<span class="str">"audio"</span>, <span class="str">"base_vol"</span>, <span class="str">"pos"</span>)
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="var">self</span>, <span class="var">audio</span>: np.ndarray, <span class="var">base_vol</span>: <span class="cls">float</span>) -&gt; <span class="kw">None</span>:
+        <span class="var">self</span>.audio    = audio      <span class="cmt"># array float32, shape (N, 2)</span>
+        <span class="var">self</span>.base_vol = base_vol   <span class="cmt"># volume individual (0.0–1.0)</span>
+        <span class="var">self</span>.pos      = <span class="num">0.0</span>        <span class="cmt"># posição atual em samples (float)</span></pre>
+  <p>
+    Representa um som em reprodução. O uso de <code>__slots__</code> evita a criação de um
+    <code>__dict__</code> por instância, reduzindo alocações de memória — importante pois
+    objetos desta classe são criados e destruídos com frequência no callback de áudio.
+  </p>
+  <p>
+    <strong><code>pos</code> é um float</strong>, não um inteiro. Isso permite que a
+    posição de leitura avance em passos fracionários (p.ex. 0,75 samples por sample de saída)
+    para implementar variação de velocidade via interpolação linear.
+  </p>
+
+  <h3>Função <code>_audio_callback()</code></h3>
+  <p>
+    Chamada pelo PortAudio a cada bloco de 512 samples (~11,6 ms). É a função mais crítica
+    de desempenho do projeto — qualquer atraso causa cliques no áudio (glitches).
+    Nunca realiza I/O ou alocações grandes.
+  </p>
+  <pre><span class="kw">def</span> <span class="fn">_audio_callback</span>(<span class="var">outdata</span>, <span class="var">frames</span>, _time, _status):
+    <span class="cmt"># 1. Calcula taxa base a partir do Pitch Bend</span>
+    pb        = joystick_pitch_bend
+    base_rate = (<span class="num">0.5</span> + pb / <span class="num">8192.0</span> * <span class="num">0.5</span>) <span class="kw">if</span> pb &lt;= <span class="num">8192</span> \
+                <span class="kw">else</span> (<span class="num">1.0</span> + (pb - <span class="num">8192</span>) / <span class="num">8191.0</span>)
+
+    <span class="cmt"># 2. Calcula fase LFO por sample e taxa instantânea</span>
+    phases        = _lfo_phase + np.arange(frames) * lfo_inc
+    instant_rates = base_rate * (<span class="num">1.0</span> + lfo_depth * np.sin(phases))
+
+    <span class="cmt"># 3. Offsets cumulativos de posição dentro do bloco</span>
+    t_out[<span class="num">0</span>]  = <span class="num">0.0</span>
+    t_out[<span class="num">1</span>:] = np.cumsum(instant_rates[:-<span class="num">1</span>])
+
+    <span class="cmt"># 4. Para cada som ativo: interpolação linear e mix</span>
+    <span class="kw">for</span> snd <span class="kw">in</span> active_sounds:
+        src_pos = t_out + snd.pos
+        idx_lo  = src_pos.astype(np.int64)
+        frac    = (src_pos - idx_lo).astype(np.float32)
+        chunk   = lo + frac * (hi - lo)   <span class="cmt"># interpolação</span>
+        mix    += chunk * snd.base_vol
+        snd.pos += np.sum(instant_rates)
+
+    <span class="cmt"># 5. Aplica master_volume e limita a [-1, 1]</span>
+    outdata[:] = np.clip(mix * master_volume, -<span class="num">1.0</span>, <span class="num">1.0</span>)</pre>
+
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <p>
+      Toda a computação é feita com <strong>arrays numpy</strong>, que executam código C vetorizado.
+      Evitar loops Python por sample é essencial para não ultrapassar o orçamento de tempo do bloco.
+    </p>
+  </div>
+
+  <h3>Funções de controle do mixer</h3>
+
+  <div class="card">
+    <div class="card-title"><code>iniciar_mixer()</code> <span class="tag tag-fn">função</span></div>
+    <p>Cria e inicia o <code>sd.OutputStream</code> com 44100 Hz, estéreo, float32, bloco de 512 samples. Registra <code>_audio_callback</code> como callback.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>parar_mixer()</code> <span class="tag tag-fn">função</span></div>
+    <p>Para e fecha o stream PortAudio. Chamado no fechamento da janela.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>parar_todos()</code> <span class="tag tag-fn">função</span></div>
+    <p>Limpa <code>active_sounds</code> sob o lock, interrompendo todos os sons imediatamente. Chamado pela tecla de parada aprendida.</p>
+  </div>
+</section>
+
+<!-- ── CARREGAMENTO DE ÁUDIO ──────────────────────────────────────────────── -->
+<section id="audio-load">
+  <h2>Carregamento de Áudio</h2>
+
+  <div class="card">
+    <div class="card-title"><code>_ler_audio(arquivo)</code> <span class="tag tag-fn">função</span></div>
+    <p>
+      Tenta ler com <code>soundfile</code> (WAV, OGG, FLAC nativos). Se falhar (MP3 não suportado nativamente),
+      usa <code>pydub</code> via ffmpeg como fallback. Garante sempre saída estéreo
+      <code>float32</code> com shape <code>(N, 2)</code>.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_preparar_audio(arquivo)</code> <span class="tag tag-fn">função</span></div>
+    <p>
+      Chama <code>_ler_audio</code> e, se a taxa de amostragem do arquivo for diferente de 44100 Hz,
+      aplica <strong>reamostragem polifásica</strong> via <code>scipy.signal.resample_poly</code>.
+      A razão de reamostragem é expressa como fração de inteiros com denominador ≤ 200
+      (<code>Fraction.limit_denominator(200)</code>) para maior eficiência.
+    </p>
+    <p>Retorna um array <code>float32</code> contíguo em memória (requisito do callback numpy).</p>
+  </div>
+
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <p>
+      <strong>Velocidade e pitch não são pré-processados.</strong> O áudio é sempre armazenado
+      na taxa original (44100 Hz). Variações de velocidade acontecem no callback, avançando
+      a posição de leitura em passos maiores ou menores que 1 sample por sample de saída.
+    </p>
+  </div>
+</section>
+
+<!-- ── REPRODUÇÃO ─────────────────────────────────────────────────────────── -->
+<section id="reproducao">
+  <h2>Reprodução</h2>
+
+  <div class="card">
+    <div class="card-title"><code>playback_worker()</code> <span class="tag tag-fn">função</span></div>
+    <p>
+      Loop infinito rodando em thread daemon. Aguarda itens em <code>playback_queue</code>
+      com timeout de 0,5 s (para não bloquear o shutdown). Para cada item: chama
+      <code>_preparar_audio()</code> e adiciona o resultado a <code>active_sounds</code>
+      sob o lock. Erros de carregamento são logados mas não propagam.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>tocar_nota(nota)</code> <span class="tag tag-fn">função</span></div>
+    <p>
+      Ponto de entrada para disparar um som. Busca <code>nota</code> no <code>sound_bank</code>
+      (O(1)); se encontrado, coloca <code>(arquivo, volume)</code> em <code>playback_queue</code>
+      e <code>nota</code> em <code>_flash_queue</code>. Pode ser chamado pelo callback MIDI
+      ou por clique na GUI.
+    </p>
+  </div>
+</section>
+
+<!-- ── MIDI ───────────────────────────────────────────────────────────────── -->
+<section id="midi">
+  <h2>MIDI</h2>
+
+  <h3>Protocolo MIDI relevante</h3>
+  <table>
+    <thead><tr><th>Status byte</th><th>Tipo</th><th>byte1</th><th>byte2</th></tr></thead>
+    <tbody>
+      <tr><td>144 (0x90)</td><td>Note On — Canal 1</td><td>Número da nota</td><td>Velocity (0 = Note Off)</td></tr>
+      <tr><td>153 (0x99)</td><td>Note On — Canal 10</td><td>Número da nota</td><td>Velocity</td></tr>
+      <tr><td>0xB0–0xBF</td><td>Control Change</td><td>Número do CC</td><td>Valor (0–127)</td></tr>
+      <tr><td>0xE0–0xEF</td><td>Pitch Bend</td><td>LSB (7 bits)</td><td>MSB (7 bits)</td></tr>
+    </tbody>
+  </table>
+
+  <p>O Pitch Bend de 14 bits é reconstruído como: <code>value = (byte2 &lt;&lt; 7) | byte1</code>, resultando no intervalo 0–16383 com 8192 como centro.</p>
+
+  <h3>Função <code>midi_callback(message, _)</code></h3>
+  <p>Registrada no <code>rtmidi.MidiIn</code> — chamada numa thread separada para cada mensagem MIDI recebida. Implementa a seguinte lógica de despacho:</p>
+
+  <pre><span class="kw">if</span> status <span class="kw">in</span> (NOTE_ON_CH1, NOTE_ON_CH10) <span class="kw">and</span> byte2 &gt; <span class="num">0</span>:
+    <span class="kw">if</span> aprendendo_stop  → salva como tecla de parada
+    <span class="kw">elif</span> é a tecla stop → parar_todos()
+    <span class="kw">else</span>               → tocar_nota(byte1)
+
+<span class="kw">elif</span> Pitch Bend:
+    joystick_pitch_bend = (byte2 &lt;&lt; <span class="num">7</span>) | byte1   <span class="cmt"># 0–16383</span>
+
+<span class="kw">elif</span> Control Change:
+    <span class="kw">if</span> byte1 == <span class="num">1</span>: joystick_cc001 = byte2
+    <span class="kw">if</span> aprendendo_stop   → salva como stop
+    <span class="kw">elif</span> aprendendo_knob → salva como cc_volume_master
+    <span class="kw">elif</span> é o knob vol    → master_volume = byte2 / <span class="num">127.0</span></pre>
+
+  <h3>Outras funções MIDI</h3>
+
+  <div class="card">
+    <div class="card-title"><code>listar_portas_midi()</code> <span class="tag tag-fn">função</span></div>
+    <p>Cria um <code>MidiIn</code> temporário apenas para consultar as portas disponíveis e o destrói em seguida. Retorna lista de strings com os nomes.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>conectar_midi(indice)</code> <span class="tag tag-fn">função</span></div>
+    <p>Abre a porta pelo índice, registra <code>midi_callback</code> e salva o nome da porta em <code>settings.json</code>.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_midi_nome_base(nome)</code> <span class="tag tag-fn">função</span></div>
+    <p>Remove o sufixo numérico ALSA do nome da porta (ex: <code>"nanoKEY2 24:0"</code> → <code>"nanoKEY2"</code>) usando <code>re.sub(r'\s+\d+:\d+$', '', nome)</code>. Auxiliar de <code>auto_conectar_midi</code>.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>auto_conectar_midi()</code> <span class="tag tag-fn">função</span></div>
+    <p>Chamado na inicialização. Tenta reconectar sem interação do usuário em dois passos:</p>
+    <ol>
+      <li><strong>Match exato:</strong> procura <code>midi_porta_nome</code> na lista de portas disponíveis.</li>
+      <li><strong>Match fuzzy:</strong> se o exato falhar (ex: dispositivo movido para outra porta USB — o Linux ALSA muda o número do cliente, ex: <code>20:0</code> → <code>24:0</code>), compara os nomes sem o sufixo numérico via <code>_midi_nome_base()</code>. Ao reconectar, salva o novo nome automaticamente.</li>
+    </ol>
+    <p>Retorna <code>True</code> se reconectou (por qualquer dos dois caminhos).</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>desconectar_midi()</code> <span class="tag tag-fn">função</span></div>
+    <p>Fecha a porta MIDI e seta <code>midi_in = None</code>. Chamado no fechamento da janela e pelo botão Desconectar.</p>
+  </div>
+</section>
+
+<!-- ── GUI ────────────────────────────────────────────────────────────────── -->
+<section id="gui">
+  <h2>Interface Gráfica — <code>SoundboardApp</code></h2>
+  <p>
+    Classe principal que herda de <code>tk.Tk</code>. Janela de <strong>960×580 px</strong> com
+    <code>resizable(False, False)</code> — dimensões fixas para evitar reposicionamento de widgets
+    ao atualizar labels.
+  </p>
+
+  <h3>Layout</h3>
+  <table>
+    <thead><tr><th>Região</th><th>Widget</th><th>Conteúdo</th></tr></thead>
+    <tbody>
+      <tr><td>Esquerda (expand)</td><td><code>tk.Canvas</code> + <code>tk.Frame</code> interno</td><td>Grade de pads com scroll vertical</td></tr>
+      <tr><td>Direita (240 px fixos)</td><td><code>tk.Frame</code> com <code>pack_propagate(False)</code></td><td>Controles MIDI, barras de indicadores, botão adicionar</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Métodos principais</h3>
+
+  <div class="card">
+    <div class="card-title"><code>_rebuild_pads()</code> <span class="tag tag-fn">método</span></div>
+    <p>
+      Destrói todos os botões existentes e os recria a partir do <code>sound_bank</code> atual.
+      Organiza em grade com <code>.grid()</code> e <code>columnconfigure(weight=1)</code> para
+      distribuição uniforme do espaço. Chamado após adicionar, editar ou remover um som.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_flash_pad(nota)</code> <span class="tag tag-fn">método</span></div>
+    <p>
+      Muda o fundo do botão para verde (<code>PAD_FL = #a6e3a1</code>) e agenda a restauração
+      para 180 ms depois com <code>self.after(180, ...)</code>. Verificação de segurança: só
+      restaura se o pad ainda existir (pode ter sido removido enquanto tocava).
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_poll()</code> <span class="tag tag-fn">método</span></div>
+    <p>
+      Chamado a cada 80 ms via <code>self.after(80, self._poll)</code>.
+      Responsável por toda a sincronização thread → GUI:
+    </p>
+    <ul>
+      <li>Drena <code>_flash_queue</code> e chama <code>_flash_pad</code> para cada nota</li>
+      <li>Atualiza textos dos botões de MIDI Learn conforme flags globais</li>
+      <li>Sincroniza o slider de volume com <code>master_volume</code> se o MIDI tiver mudado o valor</li>
+      <li>Chama <code>_set_bar()</code> para vibrato e velocidade</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_on_vol_scale(val)</code> <span class="tag tag-fn">método</span></div>
+    <p>
+      Callback do <code>tk.Scale</code> de volume master. Converte o inteiro 0–100 do slider para
+      float 0.0–1.0 e atualiza <code>master_volume</code> imediatamente. Como o callback é chamado
+      em toda mudança de posição, o efeito é instantâneo sobre todos os sons em reprodução.
+      O <code>_poll</code> também atualiza o slider no sentido inverso (MIDI → GUI) verificando
+      se o valor divergiu, evitando loop de eventos.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_make_bar() / _set_bar()</code> <span class="tag tag-fn">método</span></div>
+    <p>
+      Usados para as barras de <strong>vibrato</strong> e <strong>velocidade</strong> (somente leitura).
+      <code>_make_bar()</code> cria um <code>tk.Canvas</code> de 12 px com um retângulo interno (tag <code>"fill"</code>).
+      <code>_set_bar(ratio)</code> recalcula a largura do retângulo proporcionalmente.
+      O volume master não usa mais estas funções — usa o <code>tk.Scale</code> interativo.
+    </p>
+  </div>
+
+  <h3>Menu contextual dos pads</h3>
+  <p>
+    <kbd>Botão direito</kbd> num pad chama <code>_pad_context(nota, event)</code>, que cria um
+    <code>tk.Menu</code> efêmero com as opções <strong>Editar</strong> e <strong>Remover</strong>.
+    O menu é destruído automaticamente após a seleção.
+  </p>
+</section>
+
+<!-- ── DIÁLOGOS ───────────────────────────────────────────────────────────── -->
+<section id="dialogs">
+  <h2>Diálogos Modais</h2>
+  <p>Todos herdam de <code>tk.Toplevel</code>, usam <code>grab_set()</code> para bloquear a janela pai e expõem o resultado em <code>self.resultado</code> após o fechamento.</p>
+
+  <div class="card">
+    <div class="card-title"><code>DialogAdicionarSom</code> <span class="tag tag-cls">classe</span></div>
+    <p>
+      Formulário para cadastrar um novo som. Campos: nota MIDI (Spinbox 0–127), nome, caminho
+      do arquivo (com botão <strong>…</strong> que abre <code>filedialog</code>) e volume.
+    </p>
+    <p>
+      O <code>grab_release()</code> antes do <code>filedialog.askopenfilename()</code> e o
+      <code>grab_set()</code> posterior são necessários porque o diálogo de arquivo é uma janela
+      nativa do SO — sem liberar o grab, ele ficaria bloqueado.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>DialogEditarSom</code> <span class="tag tag-cls">classe</span></div>
+    <p>
+      Pré-carrega os valores atuais (nota, nome, volume) nos campos. O caminho do arquivo não
+      é editável aqui (apenas via remover + readicionar), para simplificar.
+      Se a nota for alterada, a entrada antiga é removida e uma nova é criada.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>DialogMidi</code> <span class="tag tag-cls">classe</span></div>
+    <p>
+      Exibe um <code>ttk.Combobox</code> com as portas MIDI disponíveis no momento da abertura.
+      Usa um estilo customizado (<code>Dark.TCombobox</code>) para manter o tema escuro,
+      pois o ttk não aceita diretamente <code>bg=</code> como o tk.
+    </p>
+  </div>
+</section>
+
+<!-- ── MAIN ───────────────────────────────────────────────────────────────── -->
+<section id="main">
+  <h2>Inicialização — <code>main()</code></h2>
+  <p>Sequência de boot da aplicação:</p>
+  <pre><span class="kw">def</span> <span class="fn">main</span>() -&gt; <span class="kw">None</span>:
+    <span class="fn">carregar_config</span>()     <span class="cmt"># 1. carrega sound_bank do JSON</span>
+    <span class="fn">carregar_settings</span>()  <span class="cmt"># 2. restaura knob/stop/porta MIDI</span>
+    <span class="fn">iniciar_mixer</span>()      <span class="cmt"># 3. abre stream PortAudio</span>
+    threading.<span class="cls">Thread</span>(target=<span class="var">playback_worker</span>, daemon=<span class="kw">True</span>).start()  <span class="cmt"># 4.</span>
+    app = <span class="cls">SoundboardApp</span>() <span class="cmt"># 5. cria janela (auto-conecta MIDI internamente)</span>
+    app.<span class="fn">mainloop</span>()        <span class="cmt"># 6. bloqueia até fechar</span>
+    <span class="cmt"># _fechar() cuida de desconectar MIDI e parar mixer</span></pre>
+</section>
+
+<!-- ── VIBRATO ────────────────────────────────────────────────────────────── -->
+<section id="vibrato">
+  <h2>Efeito: Vibrato (LFO)</h2>
+  <p>
+    O vibrato é implementado como um <strong>LFO (Low Frequency Oscillator)</strong> que modula
+    a taxa de leitura do áudio de forma senoidal. Isso produz variações periódicas de pitch —
+    o efeito vibrato clássico usado em vocais e instrumentos.
+  </p>
+
+  <h3>Matemática</h3>
+  <pre><span class="cmt"># Profundidade proporcional ao CC001 (joystick Y)</span>
+lfo_depth = joystick_cc001 / <span class="num">127.0</span> * <span class="num">0.08</span>
+<span class="cmt"># Ex: CC=127 → depth=0.08 → variação de ±8% no pitch</span>
+
+<span class="cmt"># Fase acumulada por sample (5 Hz)</span>
+lfo_inc = <span class="num">2π</span> × LFO_FREQ / MIXER_SR   <span class="cmt"># ≈ 0.000714 rad/sample</span>
+phases  = _lfo_phase + np.arange(frames) × lfo_inc
+
+<span class="cmt"># Taxa instantânea de leitura para cada sample de saída</span>
+instant_rates = base_rate × (<span class="num">1.0</span> + lfo_depth × sin(phases))</pre>
+
+  <p>
+    Com <code>lfo_depth = 0.08</code> e <code>base_rate = 1.0</code>, a taxa de leitura oscila
+    entre <strong>0,92</strong> e <strong>1,08</strong> samples/sample, o que corresponde a uma
+    variação de aproximadamente <strong>±133 cents</strong> de pitch.
+  </p>
+
+  <h3>Continuidade de fase</h3>
+  <p>
+    A variável global <code>_lfo_phase</code> armazena a fase ao final de cada bloco e é usada
+    como ponto de partida no próximo. Sem isso, a fase seria reiniciada a cada 512 samples,
+    causando descontinuidades audíveis (cliques).
+  </p>
+
+  <div class="card">
+    <div class="card-title">Controle</div>
+    <p><strong>CC #1 (joystick Y) = 0:</strong> sem vibrato (depth = 0)</p>
+    <p><strong>CC #1 = 127:</strong> vibrato máximo (depth = 0,08 → ±8%)</p>
+    <p>A barra roxa "VIBRATO" no painel direito reflete o valor em tempo real.</p>
+  </div>
+</section>
+
+<!-- ── VELOCIDADE ─────────────────────────────────────────────────────────── -->
+<section id="velocidade">
+  <h2>Efeito: Velocidade (Pitch Bend)</h2>
+  <p>
+    O Pitch Bend controla a velocidade de leitura do áudio. Ao tocar mais rápido, o pitch
+    também sobe (aceleração); ao tocar mais devagar, o pitch cai (desaceleração). Este é o
+    comportamento de um tape speed control.
+  </p>
+
+  <h3>Fórmula bilinear por partes</h3>
+  <pre><span class="cmt"># pb ∈ [0, 16383], centro = 8192</span>
+base_rate = (<span class="num">0.5</span> + pb / <span class="num">8192.0</span> × <span class="num">0.5</span>)  <span class="kw">if</span> pb &lt;= <span class="num">8192</span>
+       <span class="kw">else</span> (<span class="num">1.0</span> + (pb - <span class="num">8192</span>) / <span class="num">8191.0</span>)</pre>
+
+  <table>
+    <thead><tr><th>Pitch Bend</th><th>base_rate</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>0,50×</td><td>Metade da velocidade, pitch –1 oitava</td></tr>
+      <tr><td>8192 (centro)</td><td>1,00×</td><td>Velocidade e pitch originais</td></tr>
+      <tr><td>16383</td><td>2,00×</td><td>Dobro da velocidade, pitch +1 oitava</td></tr>
+    </tbody>
+  </table>
+
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <p>
+      A fórmula é <strong>bilinear por partes</strong>: dois segmentos lineares que se encontram
+      exatamente em pb = 8192 → rate = 1,0. Isso garante que o centro físico do joystick
+      corresponde exatamente à velocidade normal, independente de imprecisões de calibração.
+    </p>
+  </div>
+
+  <p>
+    A <code>base_rate</code> é então modulada pelo LFO (se ativo):
+  </p>
+  <pre>instant_rates = base_rate × (<span class="num">1.0</span> + lfo_depth × sin(phases))</pre>
+  <p>
+    Os dois efeitos são multiplicativos — vibrato e velocidade funcionam independentemente
+    e se combinam naturalmente.
+  </p>
+</section>
+
+<!-- ── ARQUIVOS DE CONFIGURAÇÃO ──────────────────────────────────────────── -->
+<section id="persistencia-arquivos">
+  <h2>Arquivos de Configuração</h2>
+
+  <h3><code>~/.soundboard/config.json</code> — Banco de sons</h3>
+  <pre>{
+  <span class="str">"36"</span>: { <span class="str">"nome"</span>: <span class="str">"Risada"</span>, <span class="str">"arquivo"</span>: <span class="str">"/home/user/risada.mp3"</span>, <span class="str">"volume"</span>: <span class="num">1.0</span> },
+  <span class="str">"37"</span>: { <span class="str">"nome"</span>: <span class="str">"Suspense"</span>, <span class="str">"arquivo"</span>: <span class="str">"/home/user/suspense.mp3"</span>, <span class="str">"volume"</span>: <span class="num">0.8</span> }
+}</pre>
+  <p>As chaves são strings no JSON (requisito do formato); convertidas para <code>int</code> ao carregar.</p>
+
+  <h3><code>~/.soundboard/settings.json</code> — Configurações MIDI</h3>
+  <pre>{
+  <span class="str">"cc_volume_master"</span>: [<span class="num">176</span>, <span class="num">7</span>],   <span class="cmt">// status=0xB0, cc=7</span>
+  <span class="str">"midi_stop_all"</span>:    [<span class="num">144</span>, <span class="num">48</span>],  <span class="cmt">// Note On, nota 48</span>
+  <span class="str">"midi_porta_nome"</span>:  <span class="str">"USB MIDI Interface"</span>
+}</pre>
+
+  <div class="alert alert-tip">
+    <span class="alert-icon">💡</span>
+    <p>Para resetar todas as configurações, basta apagar o diretório <code>~/.soundboard/</code>.</p>
+  </div>
+</section>
+
+<!-- ── DISCORD ────────────────────────────────────────────────────────────── -->
+<section id="discord">
+  <h2>Aba Discord</h2>
+  <p>
+    A aba <strong>Discord</strong> no painel direito permite mesclar o áudio do soundboard com
+    o microfone e expor o resultado como uma fonte virtual para o Discord (ou qualquer app de chamada),
+    enquanto o usuário continua ouvindo os próprios áudios normalmente.
+    Todo o roteamento é feito via PulseAudio/PipeWire sem intervenção manual.
+  </p>
+
+  <h3>Como usar</h3>
+  <ol>
+    <li>Na aba <strong>Discord</strong>, selecione o microfone no dropdown (↺ atualiza a lista).</li>
+    <li>Clique em <strong>Ativar Roteamento</strong>. O status muda para <span class="text-green">● Ativo</span>.</li>
+    <li>No Discord → <strong>Voz e Vídeo</strong>:
+      <ul>
+        <li><strong>MICROFONE (entrada):</strong> selecione <code>Soundboard_Mic</code></li>
+        <li><strong>Alto-falante (saída):</strong> manter nos seus fones/caixas de sempre — <em>não mudar</em></li>
+      </ul>
+    </li>
+    <li>Para encerrar, clique <strong>Desativar Roteamento</strong> — todos os módulos são removidos e a saída volta ao dispositivo ALSA padrão.</li>
+  </ol>
+
+  <div class="alert alert-warn">
+    <span class="alert-icon">⚠️</span>
+    <p><strong>Não altere o alto-falante do Discord.</strong> O <code>Soundboard_Discord</code> que aparece na lista de saídas é um null-sink interno — áudio enviado para ele não sai por nenhum dispositivo físico.</p>
+  </div>
+
+  <h3>Arquitetura de roteamento</h3>
+
+  <div class="flow">
+    <div class="flow-box blue">Mic real</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box orange">module-loopback</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box purple">sb_discord<br><small>(null-sink)</small></div>
+  </div>
+  <div class="flow" style="margin-top:8px">
+    <div class="flow-box blue">App soundboard</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box cyan">sb_combine<br><small>(combine-sink)</small></div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box green">Alto-falantes reais<br><small>(você ouve)</small></div>
+  </div>
+  <div class="flow" style="margin-top:8px">
+    <div class="flow-box cyan">sb_combine</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box purple">sb_discord</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box orange">module-virtual-source</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box green">Soundboard_Mic<br><small>(Discord captura)</small></div>
+  </div>
+
+  <p style="margin-top:12px">
+    O <strong>combine-sink</strong> (<code>sb_combine</code>) é a peça central: duplica o stream do app
+    simultaneamente para os alto-falantes físicos (para o usuário ouvir) e para o null-sink
+    (para o Discord capturar). O microfone físico vai direto ao null-sink via loopback —
+    sem passar pelo combine-sink — evitando feedback nos alto-falantes do usuário.
+    A <strong>virtual-source</strong> (<code>Soundboard_Mic</code>) envolve o monitor do null-sink
+    como uma source legítima; sem ela, o Discord filtraria o monitor da lista de microfones.
+  </p>
+
+  <h3>Funções auxiliares PulseAudio</h3>
+
+  <div class="card">
+    <div class="card-title"><code>listar_fontes_audio()</code> <span class="tag tag-fn">função</span></div>
+    <p>Executa <code>pactl list short sources</code> e retorna nomes das sources que não são monitores (<code>.monitor</code> excluído). Chamada ao abrir a aba e ao clicar em ↺.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_pactl_load(args) / _pactl_unload(mod_id)</code> <span class="tag tag-fn">função</span></div>
+    <p>Wrappers sobre <code>pactl load-module</code> e <code>pactl unload-module</code>. <code>_pactl_load</code> retorna o ID inteiro do módulo ou <code>None</code> em falha; os IDs são acumulados em <code>_discord_modulos</code> para descarregamento em ordem reversa.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_encontrar_sink_input_processo()</code> <span class="tag tag-fn">função</span></div>
+    <p>Executa <code>pactl list sink-inputs</code> e varre os blocos procurando <code>application.process.id = "&lt;pid&gt;"</code>. Retorna o ID do sink-input do processo atual, ou <code>None</code>. Necessário para mover o stream sem reiniciar o mixer.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_sink_padrao() / _mover_sink_input(sid, sink)</code> <span class="tag tag-fn">função</span></div>
+    <p><code>_sink_padrao()</code> executa <code>pactl get-default-sink</code>. <code>_mover_sink_input()</code> executa <code>pactl move-sink-input &lt;sid&gt; &lt;sink&gt;</code> para redirecionar um stream sem interrompê-lo.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>_encontrar_device_pulse()</code> <span class="tag tag-fn">função</span></div>
+    <p>Itera <code>sd.query_devices()</code> e retorna o índice do device chamado <code>"pulse"</code>. O sounddevice usa ALSA por padrão — streams ALSA não aparecem no <code>pactl</code> e não podem ser movidos. Ao ativar o roteamento o mixer é reiniciado com este device, expondo o stream como sink-input PulseAudio.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><code>desativar_roteamento_discord()</code> <span class="tag tag-fn">função</span></div>
+    <p>
+      Move o sink-input do processo de volta para <code>_discord_sink_real</code> (alto-falantes salvos na ativação),
+      reinicia o mixer com o device ALSA padrão e descarrega todos os módulos PulseAudio em ordem reversa.
+    </p>
+  </div>
+
+  <h3>Sequência de ativação — <code>_ativar_discord()</code></h3>
+  <ol>
+    <li>Verifica que o device <code>pulse</code> está disponível.</li>
+    <li>Salva o sink padrão atual em <code>_discord_sink_real</code>.</li>
+    <li>Carrega <code>module-null-sink</code> (<code>sb_discord</code>) e restaura o default caso o PipeWire tenha trocado.</li>
+    <li>Carrega <code>module-virtual-source</code> (<code>sb_discord_mic</code> a partir de <code>sb_discord.monitor</code>) — cria o microfone visível ao Discord.</li>
+    <li>Carrega <code>module-combine-sink</code> (<code>sb_combine</code> com slaves = alto-falante real + <code>sb_discord</code>) e restaura o default novamente.</li>
+    <li>Carrega <code>module-loopback</code> (mic físico → <code>sb_discord</code>, latência 20 ms).</li>
+    <li>Para e reinicia o mixer com device <code>pulse</code>.</li>
+    <li>Agenda <code>_mover_audio_para_discord()</code> via <code>self.after(400)</code>.</li>
+  </ol>
+
+  <div class="card">
+    <div class="card-title"><code>_mover_audio_para_discord()</code> <span class="tag tag-fn">método</span></div>
+    <p>
+      Executado 400 ms após o início da ativação (tempo para o PipeWire registrar os novos nós).
+      Encontra o sink-input do processo via PID e o move para <code>sb_combine</code>.
+      A partir desse momento o áudio vai simultaneamente para os alto-falantes reais e para o <code>sb_discord</code>.
+    </p>
+  </div>
+
+  <div class="alert alert-warn">
+    <span class="alert-icon">⚠️</span>
+    <p>Requer PipeWire com camada de compatibilidade PulseAudio (<code>pactl</code> disponível). Não funciona com ALSA puro ou PulseAudio clássico sem suporte a <code>module-virtual-source</code>.</p>
+  </div>
+</section>
+
+<!-- ── DEPENDÊNCIAS ───────────────────────────────────────────────────────── -->
+<section id="dependencias">
+  <h2>Dependências — Referência Rápida</h2>
+  <table>
+    <thead><tr><th>Módulo</th><th>Origem</th><th>Papel na aplicação</th></tr></thead>
+    <tbody>
+      <tr><td>tkinter</td><td>stdlib</td><td>GUI — widgets, janelas, diálogos</td></tr>
+      <tr><td>threading</td><td>stdlib</td><td>Thread do worker e Lock para active_sounds</td></tr>
+      <tr><td>queue</td><td>stdlib</td><td>Filas thread-safe para playback e flash</td></tr>
+      <tr><td>json</td><td>stdlib</td><td>Serialização da config e settings</td></tr>
+      <tr><td>os</td><td>stdlib</td><td>Obtém o PID do processo para identificar o sink-input PulseAudio correto</td></tr>
+      <tr><td>re</td><td>stdlib</td><td>Regex para remover sufixo numérico ALSA no match fuzzy de porta MIDI</td></tr>
+      <tr><td>subprocess</td><td>stdlib</td><td>Executa <code>pactl</code> para criar/remover módulos PulseAudio na aba Discord</td></tr>
+      <tr><td>pathlib</td><td>stdlib</td><td>Caminhos de arquivo multiplataforma</td></tr>
+      <tr><td>fractions</td><td>stdlib</td><td>Razão exata para reamostragem polifásica</td></tr>
+      <tr><td>rtmidi</td><td>pip</td><td>Leitura de eventos MIDI com callback nativo</td></tr>
+      <tr><td>sounddevice</td><td>pip</td><td>Stream de áudio PortAudio com callback numpy</td></tr>
+      <tr><td>soundfile</td><td>pip</td><td>Leitura de WAV/OGG/FLAC como numpy array</td></tr>
+      <tr><td>numpy</td><td>pip</td><td>Arrays vetorizados para processamento de áudio</td></tr>
+      <tr><td>scipy.signal</td><td>pip</td><td>resample_poly para conversão de sample rate</td></tr>
+      <tr><td>pydub</td><td>pip</td><td>Fallback MP3 via ffmpeg</td></tr>
+    </tbody>
+  </table>
+
+  <p class="text-dim" style="margin-top:32px;font-size:13px;text-align:center;">
+    Soundboard — Projeto de Estrutura de Dados · IFPE 2026.1
+  </p>
+</section>
+
+</main>
+
+<script>
+  // highlight active nav link on scroll
+  const sections = document.querySelectorAll('section[id]');
+  const links    = document.querySelectorAll('nav a');
+
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const a = document.querySelector(`nav a[href="#${e.target.id}"]`);
+        if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+
+  sections.forEach(s => obs.observe(s));
+</script>
+</body>
+</html>

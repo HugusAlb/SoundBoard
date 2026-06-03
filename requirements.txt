@@ -1,0 +1,9 @@
+python-rtmidi
+scipy
+soundfile
+numpy
+pydub
+sounddevice
+
+# build (Windows installer)
+pyinstaller
