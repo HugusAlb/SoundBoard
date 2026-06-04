@@ -46,6 +46,19 @@ _discord_modulos: list[int] = []
 _discord_ativo: bool = False
 _discord_sink_real: str | None = None  # alto-falante real salvo ao ativar
 
+RPG_CONFIG_FILE     = Path.home() / ".soundboard" / "rpg.json"
+rpg_bank:           dict[int, dict]  = {}
+rpg_active_ids:     set[int]         = set()
+rpg_loading_ids:    set[int]         = set()
+rpg_knob_vols:      dict[int, float] = {}
+rpg_playback_queue: Queue            = Queue()
+rpg_learn_id:       int | None       = None
+_RPG_FADE_RATE    = 1.0 / (MIXER_SR * 2.0)   # 2 s para fade completo
+_rpg_cc_learning:   bool      = False
+_rpg_cc_result:     list | None = None
+_rpg_note_learning: bool      = False
+_rpg_note_result:   int | None  = None
+
 
 # ── Persistência ──────────────────────────────────────────────────────────────
 
@@ -88,22 +101,58 @@ def salvar_settings() -> None:
         }, f, indent=2)
 
 
+def carregar_rpg_config() -> None:
+    if not RPG_CONFIG_FILE.exists():
+        return
+    with open(RPG_CONFIG_FILE, encoding="utf-8") as f:
+        dados = json.load(f)
+    rpg_bank.clear()
+    for chave, valor in dados.items():
+        rpg_bank[int(chave)] = valor
+
+
+def salvar_rpg_config() -> None:
+    RPG_CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(RPG_CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump({str(k): v for k, v in rpg_bank.items()}, f, indent=2, ensure_ascii=False)
+
+
 # ── Engine de áudio (sounddevice) ─────────────────────────────────────────────
 
 LFO_FREQ = 5.0  # Hz — velocidade do vibrato
 
 
 class ActiveSound:
-    __slots__ = ("audio", "base_vol", "pos")
+    __slots__ = ("audio", "base_vol", "pos", "name")
 
-    def __init__(self, audio: np.ndarray, base_vol: float) -> None:
+    def __init__(self, audio: np.ndarray, base_vol: float, name: str = "") -> None:
         self.audio    = audio
         self.base_vol = base_vol
         self.pos      = 0.0
+        self.name     = name
+
+
+class RpgActiveSound:
+    __slots__ = ("audio", "base_vol", "pos", "name", "rpg_id", "loop",
+                 "fade_vol", "fade_target")
+
+    def __init__(self, audio: np.ndarray, base_vol: float, name: str,
+                 rpg_id: int, loop: bool = True) -> None:
+        self.audio       = audio
+        self.base_vol    = base_vol
+        self.pos         = 0.0
+        self.name        = name
+        self.rpg_id      = rpg_id
+        self.loop        = loop
+        self.fade_vol    = 0.0   # começa silencioso → fade-in
+        self.fade_target = 1.0   # sobe para 1.0
 
 
 active_sounds: list[ActiveSound] = []
 active_sounds_lock = threading.Lock()
+
+rpg_sounds: list[RpgActiveSound] = []
+rpg_sounds_lock = threading.Lock()
 _sd_stream: sd.OutputStream | None = None
 _lfo_phase: float = 0.0  # fase acumulada do LFO (radianos)
 
@@ -154,6 +203,57 @@ def _audio_callback(outdata: np.ndarray, frames: int, _time, _status) -> None:
 
         active_sounds[:] = [s for s in active_sounds if s.pos < len(s.audio)]
 
+    with rpg_sounds_lock:
+        for snd in rpg_sounds:
+            # Sincroniza volume do knob (atualizado pelo MIDI callback via rpg_knob_vols)
+            kv = rpg_knob_vols.get(snd.rpg_id)
+            if kv is not None:
+                snd.base_vol = kv
+
+            step = frames * _RPG_FADE_RATE
+            if snd.fade_vol < snd.fade_target:
+                snd.fade_vol = min(snd.fade_vol + step, snd.fade_target)
+            else:
+                snd.fade_vol = max(snd.fade_vol - step, snd.fade_target)
+
+            eff_vol = snd.base_vol * snd.fade_vol
+            if eff_vol <= 0.0:
+                continue
+
+            n       = len(snd.audio)
+            src_pos = np.arange(frames, dtype=np.float64) + snd.pos
+            if snd.loop:
+                src_pos = src_pos % n
+            max_idx = n - 1
+            valid   = src_pos <= max_idx
+            if not valid.any():
+                continue
+
+            clamped = np.clip(src_pos, 0, max_idx)
+            idx_lo  = clamped.astype(np.int64)
+            idx_hi  = np.minimum(idx_lo + 1, max_idx)
+            frac    = (clamped - idx_lo).astype(np.float32)
+
+            chunk = np.zeros((frames, 2), dtype=np.float32)
+            for ch in range(2):
+                lo = snd.audio[idx_lo, ch]
+                hi = snd.audio[idx_hi, ch]
+                chunk[:, ch] = lo + frac * (hi - lo)
+            chunk[~valid] = 0.0
+
+            mix += chunk * eff_vol
+
+            if snd.loop:
+                snd.pos = (snd.pos + frames) % n
+            else:
+                snd.pos += frames
+
+        rpg_sounds[:] = [
+            s for s in rpg_sounds
+            if not (s.fade_vol <= 0.0 and s.fade_target <= 0.0)
+            and (s.loop or s.pos < len(s.audio))
+        ]
+
     outdata[:] = np.clip(mix * master_volume, -1.0, 1.0)
 
 
@@ -178,6 +278,53 @@ def parar_mixer() -> None:
 def parar_todos() -> None:
     with active_sounds_lock:
         active_sounds.clear()
+
+
+# ── Reprodução RPG ────────────────────────────────────────────────────────────
+
+def rpg_tocar(rpg_id: int) -> None:
+    """Inicia um som RPG com fade-in."""
+    if rpg_bank.get(rpg_id) is None:
+        return
+    rpg_active_ids.add(rpg_id)
+    rpg_loading_ids.add(rpg_id)
+    rpg_playback_queue.put(rpg_id)
+
+
+def rpg_parar(rpg_id: int) -> None:
+    """Para um som RPG com fade-out."""
+    rpg_active_ids.discard(rpg_id)
+    with rpg_sounds_lock:
+        for snd in rpg_sounds:
+            if snd.rpg_id == rpg_id:
+                snd.fade_target = 0.0
+
+
+def rpg_playback_worker() -> None:
+    while True:
+        try:
+            rpg_id = rpg_playback_queue.get(timeout=0.5)
+        except Empty:
+            continue
+        try:
+            entry = rpg_bank.get(rpg_id)
+            if entry is None or rpg_id not in rpg_active_ids:
+                continue
+            audio = _preparar_audio(entry["arquivo"])
+            vol   = rpg_knob_vols.get(rpg_id, entry["volume"])
+            snd   = RpgActiveSound(
+                audio=audio, base_vol=vol, name=entry["nome"],
+                rpg_id=rpg_id, loop=entry.get("loop", True),
+            )
+            if rpg_id not in rpg_active_ids:
+                continue  # parado enquanto carregava
+            with rpg_sounds_lock:
+                rpg_sounds.append(snd)
+        except Exception as e:
+            print(f"[RPG ERRO] Falha ao carregar som {rpg_id}: {e}")
+        finally:
+            rpg_loading_ids.discard(rpg_id)
+            rpg_playback_queue.task_done()
 
 
 # ── Carregamento e pré-processamento de áudio ─────────────────────────────────
@@ -215,13 +362,13 @@ def _preparar_audio(arquivo: str) -> np.ndarray:
 def playback_worker() -> None:
     while True:
         try:
-            arquivo, base_vol = playback_queue.get(timeout=0.5)
+            arquivo, base_vol, nome = playback_queue.get(timeout=0.5)
         except Empty:
             continue
         try:
             audio = _preparar_audio(arquivo)
             with active_sounds_lock:
-                active_sounds.append(ActiveSound(audio, base_vol))
+                active_sounds.append(ActiveSound(audio, base_vol, nome))
         except Exception as e:
             print(f"[ERRO] Falha ao carregar '{arquivo}': {e}")
         finally:
@@ -232,7 +379,7 @@ def tocar_nota(nota: int) -> None:
     entrada = sound_bank.get(nota)
     if entrada is None:
         return
-    playback_queue.put((entrada["arquivo"], entrada["volume"]))
+    playback_queue.put((entrada["arquivo"], entrada["volume"], entrada["nome"]))
     _flash_queue.put(nota)
 
 
@@ -245,6 +392,8 @@ def midi_callback(message, _) -> None:
     global master_volume, cc_volume_master, midi_learn_ativo
     global midi_stop_all, midi_learn_stop_ativo
     global joystick_cc001, joystick_pitch_bend
+    global rpg_learn_id, _rpg_cc_learning, _rpg_cc_result
+    global _rpg_note_learning, _rpg_note_result
     dados, _ = message
     if len(dados) < 3:
         return
@@ -257,9 +406,19 @@ def midi_callback(message, _) -> None:
             midi_learn_stop_ativo = False
             salvar_settings()
             return
+        if _rpg_note_learning:
+            _rpg_note_result   = byte1
+            _rpg_note_learning = False
+            return
         if midi_stop_all and (status, byte1) == midi_stop_all:
             parar_todos()
             return
+        for rid, entry in rpg_bank.items():
+            if entry.get("nota_midi") == byte1:
+                if rid in rpg_active_ids:
+                    rpg_parar(rid)
+                else:
+                    rpg_tocar(rid)
         tocar_nota(byte1)
         return
 
@@ -277,6 +436,15 @@ def midi_callback(message, _) -> None:
             midi_learn_stop_ativo = False
             salvar_settings()
             return
+        if rpg_learn_id is not None:
+            rpg_bank[rpg_learn_id]["cc_knob"] = [status, byte1]
+            rpg_learn_id = None
+            salvar_rpg_config()
+            return
+        if _rpg_cc_learning:
+            _rpg_cc_result = [status, byte1]
+            _rpg_cc_learning = False
+            return
         if midi_learn_ativo:
             cc_volume_master = (status, byte1)
             midi_learn_ativo = False
@@ -287,6 +455,11 @@ def midi_callback(message, _) -> None:
             return
         if cc_volume_master and (status, byte1) == cc_volume_master:
             master_volume = byte2 / 127.0
+        for rid, entry in rpg_bank.items():
+            ck = entry.get("cc_knob")
+            if ck and ck[0] == status and ck[1] == byte1:
+                vol = byte2 / 127.0
+                rpg_knob_vols[rid] = vol
 
 
 def listar_portas_midi() -> list[str]:
@@ -588,6 +761,368 @@ class DialogEditarSom(tk.Toplevel):
         self.destroy()
 
 
+# ── Diálogo: Som RPG ─────────────────────────────────────────────────────────
+
+class DialogRpgSom(tk.Toplevel):
+    def __init__(self, parent: tk.Misc, dados: dict | None = None) -> None:
+        super().__init__(parent)
+        self.title("Editar Som RPG" if dados else "Adicionar Som RPG")
+        self.resizable(False, False)
+        self.configure(bg=BG)
+        self.grab_set()
+        self.resultado: dict | None = None
+        self._dados = dados or {}
+        self._build()
+
+    def _build(self) -> None:
+        pad = {"padx": 10, "pady": 5}
+        lk  = dict(bg=BG, fg=FG)
+        ek  = dict(bg=PAD_N, fg=FG, insertbackground=FG, relief="flat")
+
+        # Nome
+        tk.Label(self, text="Nome:", **lk).grid(row=0, column=0, sticky="e", **pad)
+        self._nome = tk.Entry(self, width=26, **ek)
+        self._nome.insert(0, self._dados.get("nome", ""))
+        self._nome.grid(row=0, column=1, columnspan=2, sticky="ew", **pad)
+
+        # Arquivo
+        tk.Label(self, text="Arquivo:", **lk).grid(row=1, column=0, sticky="e", **pad)
+        self._arquivo = tk.Entry(self, width=26, **ek)
+        self._arquivo.insert(0, self._dados.get("arquivo", ""))
+        self._arquivo.grid(row=1, column=1, sticky="ew", **pad)
+        tk.Button(self, text="…", width=3, command=self._browse,
+                  bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
+                  ).grid(row=1, column=2, **pad)
+
+        # Volume
+        tk.Label(self, text="Volume (0–1):", **lk).grid(row=2, column=0, sticky="e", **pad)
+        self._volume = tk.Entry(self, width=8, **ek)
+        self._volume.insert(0, str(self._dados.get("volume", "1.0")))
+        self._volume.grid(row=2, column=1, sticky="w", **pad)
+
+        # Loop
+        self._loop_var = tk.BooleanVar(value=self._dados.get("loop", True))
+        tk.Checkbutton(self, text="Loop (repetir continuamente)", variable=self._loop_var,
+                       bg=BG, fg=FG, selectcolor=PAD_N, activebackground=BG,
+                       activeforeground=FG, relief="flat"
+                       ).grid(row=3, column=0, columnspan=3, sticky="w", padx=10, pady=2)
+
+        # Nota MIDI de ativação
+        nm = self._dados.get("nota_midi")
+        self._nota_midi: int | None = nm
+        tk.Label(self, text="Nota MIDI:", **lk).grid(row=4, column=0, sticky="e", **pad)
+        self._lbl_nota_midi = tk.Label(
+            self,
+            text=str(nm) if nm is not None else "nenhuma",
+            bg=PAD_N, fg=GREEN if nm is not None else FG_DIM,
+            width=12, anchor="w", relief="flat", padx=4,
+        )
+        self._lbl_nota_midi.grid(row=4, column=1, sticky="w", **pad)
+        self._btn_nota_midi = tk.Button(
+            self, text="Aprender", command=self._aprender_nota_midi,
+            bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat", width=9,
+        )
+        self._btn_nota_midi.grid(row=4, column=2, **pad)
+
+        # Knob MIDI (volume)
+        ck = self._dados.get("cc_knob")
+        self._cc_knob: list | None = list(ck) if ck else None
+        tk.Label(self, text="Knob MIDI:", **lk).grid(row=5, column=0, sticky="e", **pad)
+        self._lbl_knob = tk.Label(
+            self,
+            text=f"CC{self._cc_knob[1]}" if self._cc_knob else "nenhum",
+            bg=PAD_N, fg=GREEN if self._cc_knob else FG_DIM,
+            width=12, anchor="w", relief="flat", padx=4,
+        )
+        self._lbl_knob.grid(row=5, column=1, sticky="w", **pad)
+        self._btn_knob = tk.Button(self, text="Aprender", command=self._aprender_knob_midi,
+                                    bg=PAD_N, fg=FG, activebackground=PAD_H,
+                                    relief="flat", width=9)
+        self._btn_knob.grid(row=5, column=2, **pad)
+
+        # Botões OK/Cancelar
+        frame_btn = tk.Frame(self, bg=BG)
+        frame_btn.grid(row=6, column=0, columnspan=3, pady=8)
+        tk.Button(frame_btn, text="Cancelar", width=10, command=self.destroy,
+                  bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
+                  ).pack(side="left", padx=6)
+        tk.Button(frame_btn, text="Salvar" if self._dados else "Adicionar",
+                  width=10, command=self._confirmar,
+                  bg=PAD_N, fg=GREEN, activebackground=PAD_H, relief="flat"
+                  ).pack(side="left", padx=6)
+
+    # ── Nota MIDI ─────────────────────────────────────────────────────────────
+
+    def _aprender_nota_midi(self) -> None:
+        global _rpg_note_learning, _rpg_note_result
+        if midi_in is None:
+            messagebox.showwarning("MIDI", "Conecte o MIDI antes de aprender.", parent=self)
+            return
+        _rpg_note_learning = True
+        _rpg_note_result   = None
+        self._btn_nota_midi.config(text="Pressione…", fg=ORANGE)
+        self._poll_nota_midi_learn()
+
+    def _poll_nota_midi_learn(self) -> None:
+        global _rpg_note_learning, _rpg_note_result
+        if not self.winfo_exists():
+            _rpg_note_learning = False
+            return
+        if _rpg_note_result is not None:
+            self._nota_midi     = _rpg_note_result
+            _rpg_note_result    = None
+            _rpg_note_learning  = False
+            self._lbl_nota_midi.config(text=str(self._nota_midi), fg=GREEN)
+            self._btn_nota_midi.config(text="Aprender", fg=FG)
+            return
+        if _rpg_note_learning:
+            self.after(100, self._poll_nota_midi_learn)
+
+    # ── Knob MIDI ─────────────────────────────────────────────────────────────
+
+    def _aprender_knob_midi(self) -> None:
+        global _rpg_cc_learning, _rpg_cc_result
+        if midi_in is None:
+            messagebox.showwarning("MIDI", "Conecte o MIDI antes de aprender.", parent=self)
+            return
+        _rpg_cc_learning = True
+        _rpg_cc_result   = None
+        self._btn_knob.config(text="Gire o knob…", fg=ORANGE)
+        self._poll_knob_learn()
+
+    def _poll_knob_learn(self) -> None:
+        global _rpg_cc_learning, _rpg_cc_result
+        if not self.winfo_exists():
+            _rpg_cc_learning = False
+            return
+        if _rpg_cc_result is not None:
+            self._cc_knob    = list(_rpg_cc_result)
+            _rpg_cc_result   = None
+            _rpg_cc_learning = False
+            self._btn_knob.config(text=f"CC{self._cc_knob[1]}", fg=GREEN)
+            self._lbl_knob.config(text=f"CC{self._cc_knob[1]}", fg=GREEN)
+            return
+        if _rpg_cc_learning:
+            self.after(100, self._poll_knob_learn)
+
+    def destroy(self) -> None:
+        global _rpg_cc_learning, _rpg_note_learning
+        _rpg_cc_learning   = False
+        _rpg_note_learning = False
+        super().destroy()
+
+    # ── Arquivo ───────────────────────────────────────────────────────────────
+
+    def _browse(self) -> None:
+        self.grab_release()
+        caminho = filedialog.askopenfilename(
+            parent=self,
+            title="Escolha o arquivo de áudio",
+            filetypes=[("Áudio", "*.mp3 *.wav *.ogg"), ("Todos", "*.*")],
+        )
+        self.grab_set()
+        if caminho:
+            self._arquivo.delete(0, tk.END)
+            self._arquivo.insert(0, caminho)
+
+    def _confirmar(self) -> None:
+        nome = self._nome.get().strip()
+        if not nome:
+            messagebox.showerror("Erro", "Informe um nome.", parent=self)
+            return
+        arquivo = self._arquivo.get().strip()
+        if not Path(arquivo).is_file():
+            messagebox.showerror("Erro", f"Arquivo não encontrado:\n{arquivo}", parent=self)
+            return
+        try:
+            volume = max(0.0, min(1.0, float(self._volume.get())))
+        except ValueError:
+            volume = 1.0
+        self.resultado = {
+            "nome":      nome,
+            "arquivo":   arquivo,
+            "volume":    volume,
+            "loop":      self._loop_var.get(),
+            "nota_midi": self._nota_midi,
+            "cc_knob":   self._cc_knob,
+        }
+        self.destroy()
+
+
+# ── Diálogo: Cortar Áudio ────────────────────────────────────────────────────
+
+class DialogTrimAudio(tk.Toplevel):
+    _CW = 560
+    _CH = 100
+
+    def __init__(self, parent: tk.Misc, arquivo: str) -> None:
+        super().__init__(parent)
+        self.title("Cortar Áudio")
+        self.resizable(False, False)
+        self.configure(bg=BG)
+        self.grab_set()
+        self.resultado: str | None = None
+        self._arquivo = arquivo
+        try:
+            self._audio, self._sr = _ler_audio(arquivo)
+        except Exception as exc:
+            messagebox.showerror("Erro", f"Não foi possível carregar:\n{exc}", parent=self)
+            self.after(1, self.destroy)
+            return
+        self._dur   = len(self._audio) / self._sr
+        self._start = 0.0
+        self._end   = self._dur
+        self._drag  = None
+        self._build()
+
+    def _build(self) -> None:
+        lk = dict(bg=BG, fg=FG)
+        ek = dict(bg=PAD_N, fg=FG, insertbackground=FG, relief="flat", width=8)
+
+        tk.Label(self, text=Path(self._arquivo).name,
+                 bg=BG, fg=FG_DIM, font=("TkDefaultFont", 8)
+                 ).pack(padx=12, pady=(10, 2))
+
+        self._cv = tk.Canvas(self, bg=BAR_BG, width=self._CW, height=self._CH,
+                              highlightthickness=0, cursor="sb_h_double_arrow")
+        self._cv.pack(padx=12, pady=(2, 6))
+        self._cv.bind("<ButtonPress-1>",   self._on_press)
+        self._cv.bind("<B1-Motion>",       self._on_drag)
+        self._cv.bind("<ButtonRelease-1>", self._on_release)
+
+        self._render_waveform()
+        self._redraw_markers()
+
+        row_t = tk.Frame(self, bg=BG)
+        row_t.pack(fill="x", padx=12, pady=4)
+        tk.Label(row_t, text="Início (s):", **lk).pack(side="left")
+        self._e_start = tk.Entry(row_t, **ek)
+        self._e_start.pack(side="left", padx=(4, 14))
+        self._e_start.bind("<Return>",   lambda _e: self._apply_entries())
+        self._e_start.bind("<FocusOut>", lambda _e: self._apply_entries())
+        tk.Label(row_t, text="Fim (s):", **lk).pack(side="left")
+        self._e_end = tk.Entry(row_t, **ek)
+        self._e_end.pack(side="left", padx=(4, 14))
+        self._e_end.bind("<Return>",   lambda _e: self._apply_entries())
+        self._e_end.bind("<FocusOut>", lambda _e: self._apply_entries())
+        self._lbl_dur = tk.Label(row_t, bg=BG, fg=FG_DIM, font=("TkDefaultFont", 8))
+        self._lbl_dur.pack(side="left")
+
+        row_b = tk.Frame(self, bg=BG)
+        row_b.pack(pady=(4, 12))
+        tk.Button(row_b, text="Cancelar", width=10, command=self.destroy,
+                  bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
+                  ).pack(side="left", padx=5)
+        tk.Button(row_b, text="▶ Preview", width=11, command=self._preview,
+                  bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
+                  ).pack(side="left", padx=5)
+        tk.Button(row_b, text="✂ Salvar corte", width=14, command=self._salvar,
+                  bg=PAD_N, fg=GREEN, activebackground=PAD_H, relief="flat"
+                  ).pack(side="left", padx=5)
+
+        self._update_entries()
+
+    def _render_waveform(self) -> None:
+        W, H  = self._CW, self._CH
+        mono  = self._audio.mean(axis=1)
+        n     = len(mono)
+        block = max(1, n // W)
+        mid   = H // 2
+        pts_t, pts_b = [], []
+        for i in range(W):
+            s, e = i * block, min((i + 1) * block, n)
+            pk   = float(np.max(np.abs(mono[s:e]))) if e > s else 0.0
+            h    = max(1, int(pk * mid))
+            pts_t.append((i, mid - h))
+            pts_b.append((i, mid + h))
+        flat = [c for pt in pts_t + list(reversed(pts_b)) for c in pt]
+        if len(flat) >= 4:
+            self._cv.create_polygon(flat, fill=BAR_FG, outline="", tags="wave")
+        self._cv.create_rectangle(0, 0, 0, H, fill=PAD_H, outline="", tags="sel")
+        self._cv.create_line(0, 0, 0, H, fill=RED, width=2, tags="ms")
+        self._cv.create_line(W, 0, W, H, fill=RED, width=2, tags="me")
+        self._cv.tag_raise("wave")
+        self._cv.tag_raise("ms")
+        self._cv.tag_raise("me")
+
+    def _t2x(self, t: float) -> int:
+        return int(t / max(self._dur, 1e-9) * self._CW)
+
+    def _x2t(self, x: int) -> float:
+        return max(0.0, min(self._dur, x / self._CW * self._dur))
+
+    def _redraw_markers(self) -> None:
+        xs, xe = self._t2x(self._start), self._t2x(self._end)
+        self._cv.coords("sel", xs, 0, xe, self._CH)
+        self._cv.coords("ms",  xs, 0, xs, self._CH)
+        self._cv.coords("me",  xe, 0, xe, self._CH)
+
+    def _update_entries(self) -> None:
+        self._e_start.delete(0, tk.END)
+        self._e_start.insert(0, f"{self._start:.3f}")
+        self._e_end.delete(0, tk.END)
+        self._e_end.insert(0, f"{self._end:.3f}")
+        self._lbl_dur.config(text=f"Duração: {self._end - self._start:.2f}s")
+
+    def _apply_entries(self) -> None:
+        try:
+            s = max(0.0, float(self._e_start.get()))
+            e = min(self._dur, float(self._e_end.get()))
+            if s < e:
+                self._start, self._end = s, e
+        except ValueError:
+            pass
+        self._redraw_markers()
+        self._update_entries()
+
+    def _on_press(self, ev: tk.Event) -> None:
+        xs, xe = self._t2x(self._start), self._t2x(self._end)
+        self._drag = "start" if abs(ev.x - xs) <= abs(ev.x - xe) else "end"
+
+    def _on_drag(self, ev: tk.Event) -> None:
+        t = self._x2t(ev.x)
+        if self._drag == "start":
+            self._start = min(t, self._end - 0.01)
+        else:
+            self._end = max(t, self._start + 0.01)
+        self._redraw_markers()
+        self._update_entries()
+
+    def _on_release(self, _ev: tk.Event) -> None:
+        self._drag = None
+
+    def _preview(self) -> None:
+        s = int(self._start * self._sr)
+        e = int(self._end   * self._sr)
+        chunk = self._audio[s:e]
+        if len(chunk) == 0:
+            return
+        if self._sr != MIXER_SR:
+            frac  = Fraction(MIXER_SR, self._sr).limit_denominator(200)
+            chunk = np.stack(
+                [sp_signal.resample_poly(chunk[:, i], frac.numerator, frac.denominator)
+                 for i in range(2)], axis=1)
+        with active_sounds_lock:
+            active_sounds.append(ActiveSound(
+                np.ascontiguousarray(chunk, dtype=np.float32), 1.0, "[preview]"))
+
+    def _salvar(self) -> None:
+        s = int(self._start * self._sr)
+        e = int(self._end   * self._sr)
+        chunk = self._audio[s:e]
+        if len(chunk) == 0:
+            messagebox.showwarning("Aviso", "Seleção vazia.", parent=self)
+            return
+        p     = Path(self._arquivo)
+        saida = p.parent / (p.stem + "_cortado" + p.suffix)
+        try:
+            sf.write(str(saida), chunk, self._sr)
+            self.resultado = str(saida)
+            self.destroy()
+        except Exception as exc:
+            messagebox.showerror("Erro", f"Falha ao salvar:\n{exc}", parent=self)
+
+
 # ── Diálogo: Selecionar Porta MIDI ───────────────────────────────────────────
 
 class DialogMidi(tk.Toplevel):
@@ -626,7 +1161,8 @@ class DialogMidi(tk.Toplevel):
 
 # ── Janela Principal ──────────────────────────────────────────────────────────
 
-WIN_W, WIN_H = 960, 580
+WIN_W, WIN_H   = 960, 700
+_QUEUE_MAX_ROWS = 5
 PAD_COLS     = 4
 
 
@@ -675,11 +1211,18 @@ class SoundboardApp(tk.Tk):
         nb.add(tab_discord, text="Discord")
         self._build_discord(tab_discord)
 
+        tab_rpg = tk.Frame(nb, bg=BG2)
+        nb.add(tab_rpg, text="RPG")
+        self._build_rpg(tab_rpg)
+
         left = tk.Frame(self, bg=BG)
         left.pack(side="left", fill="both", expand=True, padx=(10, 4), pady=10)
 
-        self._cv = tk.Canvas(left, bg=BG, highlightthickness=0)
-        vbar = tk.Scrollbar(left, orient="vertical", command=self._cv.yview,
+        pads_area = tk.Frame(left, bg=BG)
+        pads_area.pack(side="top", fill="both", expand=True)
+
+        self._cv = tk.Canvas(pads_area, bg=BG, highlightthickness=0)
+        vbar = tk.Scrollbar(pads_area, orient="vertical", command=self._cv.yview,
                              bg=BG2, troughcolor=BG, activebackground=PAD_H)
         self._inner = tk.Frame(self._cv, bg=BG)
         self._inner_win = self._cv.create_window((0, 0), window=self._inner, anchor="nw")
@@ -687,6 +1230,8 @@ class SoundboardApp(tk.Tk):
         self._cv.configure(yscrollcommand=vbar.set)
         self._cv.pack(side="left", fill="both", expand=True)
         vbar.pack(side="right", fill="y")
+
+        self._build_queue_panel(left)
 
         self._inner.bind("<Configure>", lambda _: self._cv.configure(
             scrollregion=self._cv.bbox("all")))
@@ -845,6 +1390,188 @@ class SoundboardApp(tk.Tk):
                  bg=BG2, fg=RED, font=("TkDefaultFont", 8),
                  justify="left", wraplength=210, anchor="w",
                  ).pack(fill="x", padx=10, pady=(0, 8))
+
+    # ── Tecla RPG ─────────────────────────────────────────────────────────────
+
+    _KEY_MODS = {"Shift_L", "Shift_R", "Control_L", "Control_R",
+                 "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock"}
+
+    def _on_rpg_key(self, event: tk.Event) -> None:
+        global _rpg_key_learning, _rpg_key_result
+        key = event.keysym
+        if key in self._KEY_MODS:
+            return
+
+        # Modo aprendizado de tecla: captura e sai
+        if _rpg_key_learning:
+            _rpg_key_result   = key
+            _rpg_key_learning = False
+            return
+
+        # Não aciona RPG se o foco está num campo de texto
+        focused = self.focus_get()
+        if isinstance(focused, (tk.Entry, tk.Spinbox, tk.Text)):
+            return
+
+        for rpg_id, entry in rpg_bank.items():
+            if entry.get("tecla") == key:
+                self._rpg_toggle(rpg_id)
+
+    # ── Aba RPG ───────────────────────────────────────────────────────────────
+
+    def _build_rpg(self, p: tk.Frame) -> None:
+        def sep():
+            tk.Frame(p, bg=FG_DIM, height=1).pack(fill="x", padx=8, pady=6)
+
+        def slabel(text: str):
+            tk.Label(p, text=text, bg=BG2, fg=FG_DIM,
+                     font=("TkDefaultFont", 7)).pack(anchor="w", padx=10, pady=(6, 0))
+
+        slabel("SONS AMBIENTE")
+        tk.Button(p, text="＋  Adicionar Som", command=self._rpg_adicionar,
+                  bg=PAD_N, fg=GREEN, activebackground=PAD_H,
+                  relief="flat", cursor="hand2", font=("TkDefaultFont", 9, "bold")
+                  ).pack(fill="x", padx=10, pady=(4, 4), ipady=4)
+
+        sep()
+
+        slabel("LISTA  (clique p/ tocar / parar)")
+        list_outer = tk.Frame(p, bg=BG2)
+        list_outer.pack(fill="both", expand=True, padx=6, pady=(2, 6))
+
+        cv = tk.Canvas(list_outer, bg=BG2, highlightthickness=0)
+        sb = tk.Scrollbar(list_outer, orient="vertical", command=cv.yview,
+                           bg=BG2, troughcolor=BG, activebackground=PAD_H)
+        self._rpg_inner = tk.Frame(cv, bg=BG2)
+        self._rpg_inner_win = cv.create_window((0, 0), window=self._rpg_inner, anchor="nw")
+        cv.configure(yscrollcommand=sb.set)
+        cv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self._rpg_inner.bind("<Configure>", lambda _: cv.configure(
+            scrollregion=cv.bbox("all")))
+        cv.bind("<Configure>", lambda e: cv.itemconfig(
+            self._rpg_inner_win, width=e.width))
+
+        self._rpg_btn_widgets: dict[int, tk.Button] = {}
+        self._rebuild_rpg_buttons()
+
+    def _rebuild_rpg_buttons(self) -> None:
+        for w in self._rpg_inner.winfo_children():
+            w.destroy()
+        self._rpg_btn_widgets.clear()
+        for rpg_id, entry in sorted(rpg_bank.items()):
+            self._rpg_create_btn(rpg_id, entry)
+
+    def _rpg_create_btn(self, rpg_id: int, entry: dict) -> None:
+        active = rpg_id in rpg_active_ids
+        btn = tk.Button(
+            self._rpg_inner,
+            text=f"{'●' if active else '○'}  {entry['nome']}",
+            command=lambda i=rpg_id: self._rpg_toggle(i),
+            bg="#2d4a3e" if active else PAD_N,
+            fg=GREEN if active else FG,
+            activebackground=PAD_H, relief="flat", cursor="hand2",
+            font=("TkDefaultFont", 9), anchor="w", justify="left",
+        )
+        btn.pack(fill="x", pady=2, padx=2, ipady=5)
+        btn.bind("<Button-3>", lambda ev, i=rpg_id: self._rpg_context(i, ev))
+        self._rpg_btn_widgets[rpg_id] = btn
+
+    def _rpg_toggle(self, rpg_id: int) -> None:
+        if rpg_id in rpg_active_ids:
+            rpg_parar(rpg_id)
+        else:
+            rpg_tocar(rpg_id)
+
+    def _rpg_context(self, rpg_id: int, event) -> None:
+        entry     = rpg_bank.get(rpg_id, {})
+        cc        = entry.get("cc_knob")
+        knob_lbl  = f"Knob atual: CC{cc[1]}" if cc else "Aprender Knob MIDI"
+        menu = tk.Menu(self, tearoff=0, bg=BG2, fg=FG,
+                       activebackground=PAD_H, activeforeground=FG, bd=0)
+        menu.add_command(label="Editar",       command=lambda: self._rpg_editar(rpg_id))
+        menu.add_command(label="Cortar áudio", command=lambda: self._rpg_cortar(rpg_id))
+        menu.add_command(label=knob_lbl,       command=lambda: self._rpg_aprender_knob(rpg_id))
+        if cc:
+            menu.add_command(label="Esquecer Knob",
+                             command=lambda: self._rpg_esquecer_knob(rpg_id))
+        menu.add_separator()
+        menu.add_command(label="Remover", command=lambda: self._rpg_remover(rpg_id))
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def _rpg_cortar(self, rpg_id: int) -> None:
+        entry = rpg_bank.get(rpg_id)
+        if entry is None:
+            return
+        dlg = DialogTrimAudio(self, entry["arquivo"])
+        self.wait_window(dlg)
+        if dlg.resultado:
+            rpg_bank[rpg_id]["arquivo"] = dlg.resultado
+            salvar_rpg_config()
+
+    def _rpg_aprender_knob(self, rpg_id: int) -> None:
+        global rpg_learn_id
+        if midi_in is None:
+            messagebox.showwarning("MIDI", "Conecte o MIDI antes de aprender.", parent=self)
+            return
+        rpg_learn_id = rpg_id
+
+    def _rpg_esquecer_knob(self, rpg_id: int) -> None:
+        if rpg_id in rpg_bank:
+            rpg_bank[rpg_id]["cc_knob"] = None
+            salvar_rpg_config()
+
+    def _rpg_adicionar(self) -> None:
+        dlg = DialogRpgSom(self)
+        self.wait_window(dlg)
+        if dlg.resultado is None:
+            return
+        new_id = max(rpg_bank.keys(), default=-1) + 1
+        rpg_bank[new_id] = dlg.resultado
+        salvar_rpg_config()
+        self._rpg_create_btn(new_id, dlg.resultado)
+
+    def _rpg_editar(self, rpg_id: int) -> None:
+        entry = rpg_bank.get(rpg_id)
+        if entry is None:
+            return
+        dlg = DialogRpgSom(self, dados=entry)
+        self.wait_window(dlg)
+        if dlg.resultado is None:
+            return
+        rpg_bank[rpg_id] = dlg.resultado
+        salvar_rpg_config()
+        self._rebuild_rpg_buttons()
+
+    def _rpg_remover(self, rpg_id: int) -> None:
+        nome = rpg_bank.get(rpg_id, {}).get("nome", "?")
+        if not messagebox.askyesno("Confirmar", f"Remover '{nome}'?", parent=self):
+            return
+        rpg_parar(rpg_id)
+        rpg_bank.pop(rpg_id, None)
+        rpg_knob_vols.pop(rpg_id, None)
+        salvar_rpg_config()
+        self._rebuild_rpg_buttons()
+
+    def _rpg_poll_buttons(self) -> None:
+        # Sincroniza active_ids para sons não-loop que terminaram naturalmente
+        with rpg_sounds_lock:
+            live_ids = {s.rpg_id for s in rpg_sounds if s.fade_target > 0.0}
+        stale = rpg_active_ids - live_ids - rpg_loading_ids
+        rpg_active_ids.difference_update(stale)
+
+        for rpg_id, btn in self._rpg_btn_widgets.items():
+            active      = rpg_id in rpg_active_ids
+            is_learning = (rpg_learn_id == rpg_id)
+            entry       = rpg_bank.get(rpg_id, {})
+            indicator   = "◌" if is_learning else ("●" if active else "○")
+            btn.config(
+                text=f"{indicator}  {entry.get('nome', '')}",
+                bg="#2d4a3e" if active else (PAD_H if is_learning else PAD_N),
+                fg=GREEN if active else (ORANGE if is_learning else FG),
+            )
+
+    # ── Fontes de áudio Discord ───────────────────────────────────────────────
 
     def _atualizar_fontes(self) -> None:
         fontes = listar_fontes_audio()
@@ -1005,9 +1732,20 @@ class SoundboardApp(tk.Tk):
     def _pad_context(self, nota: int, event) -> None:
         menu = tk.Menu(self, tearoff=0, bg=BG2, fg=FG,
                        activebackground=PAD_H, activeforeground=FG, bd=0)
-        menu.add_command(label="Editar",  command=lambda: self._editar_nota(nota))
-        menu.add_command(label="Remover", command=lambda: self._remover_nota(nota))
+        menu.add_command(label="Editar",       command=lambda: self._editar_nota(nota))
+        menu.add_command(label="Cortar áudio", command=lambda: self._cortar_pad(nota))
+        menu.add_command(label="Remover",      command=lambda: self._remover_nota(nota))
         menu.tk_popup(event.x_root, event.y_root)
+
+    def _cortar_pad(self, nota: int) -> None:
+        entry = sound_bank.get(nota)
+        if entry is None:
+            return
+        dlg = DialogTrimAudio(self, entry["arquivo"])
+        self.wait_window(dlg)
+        if dlg.resultado:
+            sound_bank[nota]["arquivo"] = dlg.resultado
+            salvar_config()
 
     def _flash_pad(self, nota: int) -> None:
         btn = self._pad_buttons.get(nota)
@@ -1015,6 +1753,67 @@ class SoundboardApp(tk.Tk):
             btn.config(bg=PAD_FL, fg=BG)
             self.after(180, lambda: btn.config(bg=PAD_N, fg=FG)
                        if nota in self._pad_buttons else None)
+
+    # ── Fila de reprodução ────────────────────────────────────────────────────
+
+    def _build_queue_panel(self, parent: tk.Frame) -> None:
+        tk.Frame(parent, bg=FG_DIM, height=1).pack(fill="x")
+
+        hdr = tk.Frame(parent, bg=BG)
+        hdr.pack(fill="x", padx=10, pady=(4, 2))
+        tk.Label(hdr, text="EM REPRODUÇÃO", bg=BG, fg=FG_DIM,
+                 font=("TkDefaultFont", 7)).pack(side="left")
+        self._lbl_queue_count = tk.Label(hdr, text="nenhum", bg=BG, fg=FG_DIM,
+                                          font=("TkDefaultFont", 7))
+        self._lbl_queue_count.pack(side="right")
+
+        container = tk.Frame(parent, bg=BG)
+        container.pack(fill="x", padx=10, pady=(0, 6))
+
+        self._queue_rows: list[tuple[tk.Frame, tk.Label, tk.Canvas, tk.Label]] = []
+        for _ in range(_QUEUE_MAX_ROWS):
+            row = tk.Frame(container, bg=BG)
+            name_lbl = tk.Label(row, text="", bg=BG, fg=FG,
+                                font=("TkDefaultFont", 8), width=22, anchor="w")
+            name_lbl.pack(side="left")
+            bar = tk.Canvas(row, bg=BAR_BG, height=8, highlightthickness=0)
+            bar.pack(side="left", fill="x", expand=True, padx=(4, 4))
+            bar.create_rectangle(0, 0, 0, 8, fill=BAR_FG, outline="", tags="fill")
+            pct_lbl = tk.Label(row, text="", bg=BG, fg=FG_DIM,
+                               font=("TkDefaultFont", 7), width=5, anchor="e")
+            pct_lbl.pack(side="left")
+            self._queue_rows.append((row, name_lbl, bar, pct_lbl))
+
+    def _update_queue(self) -> None:
+        with active_sounds_lock:
+            snapshot = [(s.name, s.pos, len(s.audio), BAR_FG)
+                        for s in active_sounds]
+
+        with rpg_sounds_lock:
+            for s in rpg_sounds:
+                if s.fade_vol > 0.0 or s.fade_target > 0.0:
+                    color = ORANGE if s.fade_target <= 0.0 else GREEN
+                    snapshot.append((s.name, s.pos, len(s.audio), color))
+
+        total = len(snapshot)
+        self._lbl_queue_count.config(
+            text=(f"{total} son{'s' if total != 1 else ''}" if total else "nenhum")
+        )
+
+        visible = min(total, _QUEUE_MAX_ROWS)
+        for i, (row, name_lbl, bar, pct_lbl) in enumerate(self._queue_rows):
+            if i < visible:
+                name, pos, length, color = snapshot[i]
+                ratio = min(pos / max(length, 1), 1.0)
+                name_lbl.config(text=(name[:22] if name else "—"))
+                w = bar.winfo_width()
+                if w > 1:
+                    bar.coords("fill", 0, 0, int(w * ratio), 8)
+                bar.itemconfig("fill", fill=color)
+                pct_lbl.config(text=f"{int(ratio * 100)}%")
+                row.pack(fill="x", pady=1)
+            else:
+                row.pack_forget()
 
     # ── Poll (80 ms) ──────────────────────────────────────────────────────────
 
@@ -1052,6 +1851,9 @@ class SoundboardApp(tk.Tk):
         speed = (0.5 + pb / 8192.0 * 0.5) if pb <= 8192 else (1.0 + (pb - 8192) / 8191.0)
         self._set_bar(self._bar_spd, speed - 0.5)
         self._lbl_spd.config(text=f"{speed:.2f}×")
+
+        self._rpg_poll_buttons()
+        self._update_queue()
 
         self.after(80, self._poll)
 
@@ -1138,8 +1940,10 @@ class SoundboardApp(tk.Tk):
 def main() -> None:
     carregar_config()
     carregar_settings()
+    carregar_rpg_config()
     iniciar_mixer()
     threading.Thread(target=playback_worker, daemon=True).start()
+    threading.Thread(target=rpg_playback_worker, daemon=True).start()
     app = SoundboardApp()
     app.mainloop()
 
