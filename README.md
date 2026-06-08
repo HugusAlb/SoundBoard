@@ -5,7 +5,8 @@ Soundboard com suporte a MIDI, sons ambiente para RPG, roteamento Discord e edit
 ## Funcionalidades
 
 ### Pads de som (aba principal)
-- Botões disparados por **nota MIDI** ou clique
+- Botões disparados por **nota MIDI**, clique ou **tecla numérica (0–9)**
+- Atalho de teclado configurável por pad: clique direito → Editar → campo "Tecla (0–9)" (funciona tanto com a fileira de números quanto com o numpad)
 - Suporte a múltiplos sons simultâneos com mixer em tempo real
 - **Vibrato** via CC001 e **variação de velocidade** via Pitch Bend
 - Flash visual no pad ao acionar
@@ -14,6 +15,7 @@ Soundboard com suporte a MIDI, sons ambiente para RPG, roteamento Discord e edit
 ### Sons RPG (aba RPG)
 - Sons ambiente com **loop contínuo** e fade-in/fade-out suave (2 s)
 - Ativação/parada por **nota MIDI aprendida** (botão "Aprender")
+- Ativação/parada por **tecla do teclado** configurável (qualquer tecla, incluindo numpad)
 - Controle de volume individual por **knob MIDI** (CC)
 - Sons não-loop reproduzidos uma vez e removidos automaticamente
 - Indicador visual na lista (● ativo, ○ parado, ◌ aprendendo knob)
@@ -57,9 +59,9 @@ Salvos em `~/.soundboard/`:
 
 | Arquivo | Conteúdo |
 |---|---|
-| `config.json` | Mapeamento nota MIDI → arquivo/volume dos pads |
+| `config.json` | Mapeamento nota MIDI → arquivo/volume/tecla numérica dos pads |
 | `settings.json` | Porta MIDI, CC volume master, CC/nota stop-all |
-| `rpg.json` | Sons RPG: arquivo, volume, loop, nota MIDI de ativação, knob CC |
+| `rpg.json` | Sons RPG: arquivo, volume, loop, nota MIDI de ativação, knob CC, tecla do teclado |
 
 ## Estrutura do código
 
@@ -74,7 +76,7 @@ soundboard.py
 ├── Diálogos Tk
 │   ├── DialogAdicionarSom
 │   ├── DialogEditarSom
-│   ├── DialogRpgSom      — nome, arquivo, volume, loop, nota MIDI, knob CC
+│   ├── DialogRpgSom      — nome, arquivo, volume, loop, nota MIDI, knob CC, tecla teclado
 │   ├── DialogTrimAudio   — waveform, marcadores, preview, salvar corte
 │   └── DialogMidi
 └── SoundboardApp (janela principal)

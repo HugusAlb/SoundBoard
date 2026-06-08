@@ -58,6 +58,8 @@ _rpg_cc_learning:   bool      = False
 _rpg_cc_result:     list | None = None
 _rpg_note_learning: bool      = False
 _rpg_note_result:   int | None  = None
+_rpg_key_learning:  bool      = False
+_rpg_key_result:    str | None  = None
 
 
 # ── Persistência ──────────────────────────────────────────────────────────────
@@ -650,8 +652,15 @@ class DialogAdicionarSom(tk.Toplevel):
         self._volume.insert(0, "1.0")
         self._volume.grid(row=3, column=1, sticky="w", **pad)
 
+        tk.Label(self, text="Tecla (0–9):", **lk).grid(row=4, column=0, sticky="e", **pad)
+        self._tecla_cb = ttk.Combobox(self, values=["—", "0", "1", "2", "3", "4",
+                                                     "5", "6", "7", "8", "9"],
+                                       width=4, state="readonly", style="Dark.TCombobox")
+        self._tecla_cb.set("—")
+        self._tecla_cb.grid(row=4, column=1, sticky="w", **pad)
+
         frame_btn = tk.Frame(self, bg=BG)
-        frame_btn.grid(row=4, column=0, columnspan=3, pady=8)
+        frame_btn.grid(row=5, column=0, columnspan=3, pady=8)
         tk.Button(frame_btn, text="Cancelar", width=10, command=self.destroy,
                   bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
                   ).pack(side="left", padx=6)
@@ -691,7 +700,9 @@ class DialogAdicionarSom(tk.Toplevel):
             volume = max(0.0, min(1.0, float(self._volume.get())))
         except ValueError:
             volume = 1.0
-        self.resultado = {"nota": nota, "nome": nome, "arquivo": arquivo, "volume": volume}
+        v = self._tecla_cb.get()
+        self.resultado = {"nota": nota, "nome": nome, "arquivo": arquivo, "volume": volume,
+                          "tecla_num": int(v) if v.isdigit() else None}
         self.destroy()
 
 
@@ -732,8 +743,16 @@ class DialogEditarSom(tk.Toplevel):
         self._volume.insert(0, str(self._entrada["volume"]))
         self._volume.grid(row=2, column=1, sticky="w", **pad)
 
+        tk.Label(self, text="Tecla (0–9):", **lk).grid(row=3, column=0, sticky="e", **pad)
+        self._tecla_cb = ttk.Combobox(self, values=["—", "0", "1", "2", "3", "4",
+                                                     "5", "6", "7", "8", "9"],
+                                       width=4, state="readonly", style="Dark.TCombobox")
+        cur = self._entrada.get("tecla_num")
+        self._tecla_cb.set(str(cur) if cur is not None else "—")
+        self._tecla_cb.grid(row=3, column=1, sticky="w", **pad)
+
         frame_btn = tk.Frame(self, bg=BG)
-        frame_btn.grid(row=3, column=0, columnspan=2, pady=8)
+        frame_btn.grid(row=4, column=0, columnspan=2, pady=8)
         tk.Button(frame_btn, text="Cancelar", width=10, command=self.destroy,
                   bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
                   ).pack(side="left", padx=6)
@@ -757,7 +776,9 @@ class DialogEditarSom(tk.Toplevel):
             volume = max(0.0, min(1.0, float(self._volume.get())))
         except ValueError:
             volume = 1.0
-        self.resultado = {"nota": nota, "nome": nome, "volume": volume}
+        v = self._tecla_cb.get()
+        self.resultado = {"nota": nota, "nome": nome, "volume": volume,
+                          "tecla_num": int(v) if v.isdigit() else None}
         self.destroy()
 
 
@@ -840,9 +861,26 @@ class DialogRpgSom(tk.Toplevel):
                                     relief="flat", width=9)
         self._btn_knob.grid(row=5, column=2, **pad)
 
+        # Tecla do teclado
+        tk_val = self._dados.get("tecla")
+        self._tecla: str | None = tk_val
+        tk.Label(self, text="Tecla:", **lk).grid(row=6, column=0, sticky="e", **pad)
+        self._lbl_tecla = tk.Label(
+            self,
+            text=self._fmt_tecla(tk_val) if tk_val else "nenhuma",
+            bg=PAD_N, fg=GREEN if tk_val else FG_DIM,
+            width=12, anchor="w", relief="flat", padx=4,
+        )
+        self._lbl_tecla.grid(row=6, column=1, sticky="w", **pad)
+        self._btn_tecla = tk.Button(
+            self, text="Aprender", command=self._aprender_tecla,
+            bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat", width=9,
+        )
+        self._btn_tecla.grid(row=6, column=2, **pad)
+
         # Botões OK/Cancelar
         frame_btn = tk.Frame(self, bg=BG)
-        frame_btn.grid(row=6, column=0, columnspan=3, pady=8)
+        frame_btn.grid(row=7, column=0, columnspan=3, pady=8)
         tk.Button(frame_btn, text="Cancelar", width=10, command=self.destroy,
                   bg=PAD_N, fg=FG, activebackground=PAD_H, relief="flat"
                   ).pack(side="left", padx=6)
@@ -850,6 +888,29 @@ class DialogRpgSom(tk.Toplevel):
                   width=10, command=self._confirmar,
                   bg=PAD_N, fg=GREEN, activebackground=PAD_H, relief="flat"
                   ).pack(side="left", padx=6)
+
+    # ── Tecla do teclado ──────────────────────────────────────────────────────
+
+    _KEY_MODS_DLG = {"Shift_L", "Shift_R", "Control_L", "Control_R",
+                     "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock"}
+
+    @staticmethod
+    def _fmt_tecla(sym: str) -> str:
+        if sym and sym.startswith("KP_"):
+            return "NUM " + sym[3:]
+        return sym or "nenhuma"
+
+    def _aprender_tecla(self) -> None:
+        self._btn_tecla.config(text="Pressione…", fg=ORANGE)
+        self._key_listener = self.bind("<KeyPress>", self._capturar_tecla, add=True)
+
+    def _capturar_tecla(self, event: tk.Event) -> None:
+        if event.keysym in self._KEY_MODS_DLG:
+            return
+        self.unbind("<KeyPress>", self._key_listener)
+        self._tecla = event.keysym
+        self._lbl_tecla.config(text=self._fmt_tecla(self._tecla), fg=GREEN)
+        self._btn_tecla.config(text="Aprender", fg=FG)
 
     # ── Nota MIDI ─────────────────────────────────────────────────────────────
 
@@ -906,9 +967,10 @@ class DialogRpgSom(tk.Toplevel):
             self.after(100, self._poll_knob_learn)
 
     def destroy(self) -> None:
-        global _rpg_cc_learning, _rpg_note_learning
+        global _rpg_cc_learning, _rpg_note_learning, _rpg_key_learning
         _rpg_cc_learning   = False
         _rpg_note_learning = False
+        _rpg_key_learning  = False
         super().destroy()
 
     # ── Arquivo ───────────────────────────────────────────────────────────────
@@ -945,6 +1007,7 @@ class DialogRpgSom(tk.Toplevel):
             "loop":      self._loop_var.get(),
             "nota_midi": self._nota_midi,
             "cc_knob":   self._cc_knob,
+            "tecla":     self._tecla,
         }
         self.destroy()
 
@@ -1179,6 +1242,7 @@ class SoundboardApp(tk.Tk):
         if auto_conectar_midi():
             self._lbl_midi.config(text=f"MIDI: {midi_porta_nome}", fg=GREEN)
         self._poll()
+        self.bind("<KeyPress>", self._on_rpg_key)
 
     # ── Build ─────────────────────────────────────────────────────────────────
 
@@ -1391,10 +1455,18 @@ class SoundboardApp(tk.Tk):
                  justify="left", wraplength=210, anchor="w",
                  ).pack(fill="x", padx=10, pady=(0, 8))
 
-    # ── Tecla RPG ─────────────────────────────────────────────────────────────
+    # ── Teclas de teclado ─────────────────────────────────────────────────────
 
     _KEY_MODS = {"Shift_L", "Shift_R", "Control_L", "Control_R",
-                 "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock"}
+                 "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock"}
+
+    @staticmethod
+    def _keysym_to_digit(keysym: str) -> int | None:
+        if len(keysym) == 1 and keysym.isdigit():
+            return int(keysym)
+        if keysym.startswith("KP_") and len(keysym) == 4 and keysym[3].isdigit():
+            return int(keysym[3])
+        return None
 
     def _on_rpg_key(self, event: tk.Event) -> None:
         global _rpg_key_learning, _rpg_key_result
@@ -1416,6 +1488,12 @@ class SoundboardApp(tk.Tk):
         for rpg_id, entry in rpg_bank.items():
             if entry.get("tecla") == key:
                 self._rpg_toggle(rpg_id)
+
+        digit = self._keysym_to_digit(key)
+        if digit is not None:
+            for nota, entry in sound_bank.items():
+                if entry.get("tecla_num") == digit:
+                    tocar_nota(nota)
 
     # ── Aba RPG ───────────────────────────────────────────────────────────────
 
@@ -1883,7 +1961,8 @@ class SoundboardApp(tk.Tk):
         if dlg.resultado is None:
             return
         r = dlg.resultado
-        sound_bank[r["nota"]] = {"nome": r["nome"], "arquivo": r["arquivo"], "volume": r["volume"]}
+        sound_bank[r["nota"]] = {"nome": r["nome"], "arquivo": r["arquivo"],
+                                  "volume": r["volume"], "tecla_num": r["tecla_num"]}
         salvar_config()
         self._rebuild_pads()
 
@@ -1896,7 +1975,8 @@ class SoundboardApp(tk.Tk):
         arquivo = sound_bank[nota]["arquivo"]
         if r["nota"] != nota:
             sound_bank.pop(nota)
-        sound_bank[r["nota"]] = {"nome": r["nome"], "arquivo": arquivo, "volume": r["volume"]}
+        sound_bank[r["nota"]] = {"nome": r["nome"], "arquivo": arquivo,
+                                  "volume": r["volume"], "tecla_num": r["tecla_num"]}
         salvar_config()
         self._rebuild_pads()
 
